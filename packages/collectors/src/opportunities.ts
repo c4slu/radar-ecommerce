@@ -5,7 +5,7 @@
  *   npm run collect:opportunities -- --limit 5    só as 5 primeiras categorias (teste)
  *   npm run collect:opportunities -- --dry-run    lê do ML e mostra, sem gravar nada
  */
-import { collectBestsellers, getConnection, syncCategoryTree } from "@radar/ml";
+import { collectBestsellers, collectTrends, getConnection, syncCategoryTree } from "@radar/ml";
 import { isDryRun, runJob } from "./lib/job";
 
 const arg = (name: string) => {
@@ -29,6 +29,14 @@ await runJob(sync ? "sync-ml-categories" : "collect-opportunities", async () => 
   console.log(
     `[oportunidades] ${r.categories} categorias, ${r.ranks} posições, ${r.snapshots} produtos (${r.newProducts} novos) em ${Math.round((Date.now() - started) / 1000)}s`,
   );
+  if (!isDryRun) {
+    // termos em alta do ML (aparecem na página de oportunidades); falha aqui não derruba a coleta
+    try {
+      console.log(`[oportunidades] ${await collectTrends()} termos em alta`);
+    } catch (err) {
+      console.warn(`[oportunidades] tendências indisponíveis: ${(err as Error).message}`);
+    }
+  }
   if (r.sample) console.table(r.sample.map((s) => ({ produto: s.name.slice(0, 60), anuncios: s.listings, menor_preco: s.priceMin })));
   if (r.errors.length) {
     console.warn(`[oportunidades] ${r.errors.length} falhas, ex.: ${r.errors.slice(0, 3).join(" | ")}`);

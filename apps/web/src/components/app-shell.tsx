@@ -3,21 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Boxes,
-  Calculator,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  Radar,
-  Search,
-  Settings,
-  Sparkles,
-  Truck,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Calculator, LogOut, Menu, Radar, Settings, Sparkles, X, type LucideIcon } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 
 interface NavItem {
@@ -29,18 +15,8 @@ interface NavItem {
 const NAV: { title?: string; items: NavItem[] }[] = [
   {
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
       { href: "/oportunidades", label: "Oportunidades", icon: Sparkles },
       { href: "/calculadora", label: "Calculadora", icon: Calculator },
-    ],
-  },
-  {
-    title: "Operação",
-    items: [
-      { href: "/produtos", label: "Produtos", icon: Package },
-      { href: "/fornecedores", label: "Fornecedores", icon: Truck },
-      { href: "/estoque", label: "Estoque", icon: Boxes },
-      { href: "/pesquisa", label: "Pesquisa de mercado", icon: Search },
     ],
   },
   { title: "Sistema", items: [{ href: "/configuracoes", label: "Configurações", icon: Settings }] },

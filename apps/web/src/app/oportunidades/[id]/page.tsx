@@ -2,11 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, mlBestsellerRanks, mlCatalogProducts, mlCategories, mlOfferSnapshots } from "@radar/db";
-import { SubmitButton } from "@/components/action-form";
 import { Badge, EmptyState, PageHeader, Td, Th } from "@/components/ui";
 import { brl, dateBr, num, pct } from "@/lib/format";
 import { loadOpportunities } from "@/lib/opportunities";
-import { trackOpportunity } from "../actions";
 import { CompetitionChart, RankChart } from "./charts";
 
 export const dynamic = "force-dynamic";
@@ -58,14 +56,9 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
         title={product.name}
         subtitle={`${catName.get(product.categoryId ?? "") ?? catName.get(catIds[0] ?? "") ?? product.categoryId ?? ""} · no ranking desde ${dateBr(product.firstSeen)}`}
         action={
-          <div className="flex items-center gap-2">
-            <Link href={`/calculadora?produto=${id}`} className="btn">
-              Calcular lucro
-            </Link>
-            <form action={trackOpportunity.bind(null, id)}>
-              <SubmitButton label="Acompanhar" variant="secondary" />
-            </form>
-          </div>
+          <Link href={`/calculadora${opp?.priceMedian ?? opp?.priceMin ? `?preco=${opp?.priceMedian ?? opp?.priceMin}` : ""}`} className="btn">
+            Calcular lucro
+          </Link>
         }
       />
 

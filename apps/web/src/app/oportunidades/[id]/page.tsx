@@ -5,6 +5,7 @@ import { getDb, mlBestsellerRanks, mlCatalogProducts, mlCategories, mlOfferSnaps
 import { Badge, EmptyState, PageHeader, Td, Th } from "@/components/ui";
 import { brl, dateBr, num, pct } from "@/lib/format";
 import { loadOpportunities } from "@/lib/opportunities";
+import { IncompleteNote, Indicators } from "../indicators";
 import { CompetitionChart, RankChart } from "./charts";
 
 export const dynamic = "force-dynamic";
@@ -75,16 +76,16 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
           {opp && (
             <div className="card flex flex-wrap items-center gap-6">
               <div>
-                <div className="text-xs text-zinc-500">Score de oportunidade</div>
+                <div className="text-xs text-zinc-500">Nota de oportunidade</div>
                 <div className="flex items-center gap-2">
                   <span className="text-4xl font-bold">{opp.result.score}</span>
                   <Badge tone={LEVEL_TONE[opp.result.level]}>{opp.result.level}</Badge>
                 </div>
               </div>
-              <Part label="Demanda" v={opp.result.parts.demand} />
-              <Part label="Concorrência" v={opp.result.parts.competition} />
-              <Part label="Preço" v={opp.result.parts.price} />
-              <Part label="Novidade" v={opp.result.parts.novelty} />
+              <Indicators result={opp.result} />
+              <div className="w-full">
+                <IncompleteNote result={opp.result} />
+              </div>
               <div className="flex w-full flex-wrap gap-1">
                 {opp.result.badges.map((b) => (
                   <Badge key={b.text} tone={b.tone}>
@@ -159,18 +160,6 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
         )}
         <p className="mt-2 text-xs text-zinc-400">O ML não libera nome nem vendas de cada vendedor para esta aplicação; aparece o ID.</p>
       </div>
-    </div>
-  );
-}
-
-function Part({ label, v }: { label: string; v: number }) {
-  return (
-    <div className="min-w-24">
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className="mt-1 h-1.5 w-24 rounded bg-zinc-100 dark:bg-zinc-800">
-        <div className={`h-1.5 rounded ${v >= 70 ? "bg-emerald-500" : v >= 45 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${v}%` }} />
-      </div>
-      <div className="text-xs font-medium">{v}</div>
     </div>
   );
 }

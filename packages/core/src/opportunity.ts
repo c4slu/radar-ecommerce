@@ -1,10 +1,36 @@
-import { clamp, linearSlope, mean, piecewise } from "./stats";
+import { clamp, linearSlope, mean, median, piecewise } from "./stats";
 
 /**
- * Score de oportunidade de revenda (0–100, MAIOR = MELHOR) para um produto de catálogo do ML.
- * O ML não informa quantidade vendida: a demanda vem do ranking de mais vendidos da categoria
- * (posição, constância e tendência) e a concorrência do número de anúncios do produto.
+ * Score de oportunidade de revenda (0–100, MAIOR = MELHOR) para um produto de catálogo do ML,
+ * com três indicadores (o ML não informa quantidade vendida; a demanda vem do ranking de mais vendidos):
+ *
+ *   Embalo (20%)  está ganhando posição no ranking? (entrou agora, subiu, vem acelerando)
+ *   Brecha (40%)  dá para entrar na concorrência? (vendedores, preço estável, folga de preço, saturação)
+ *   Nicho  (40%)  a categoria compensa? (concorrência média, preços na sua faixa, movimento do ranking)
+ *
+ * Brecha e Nicho dependem dos dados de ofertas. Sem eles (ML bloqueou ou ainda não coletou) o
+ * indicador fica null e a nota usa só os que existem, com os pesos reajustados (`complete = false`).
  */
+
+/** Dados de ofertas de um produto de catálogo (retrato mais recente). */
+export interface OfferData {
+  /** total de anúncios do produto no catálogo */
+  listings: number;
+  /** anúncios há ~7 dias (para medir crescimento da concorrência) */
+  listingsWeekAgo?: number | null;
+  /** fração das ofertas lidas que são Full / loja oficial */
+  fullShare: number;
+  officialShare: number;
+  priceMin: number | null;
+  priceMedian: number | null;
+  priceMax: number | null;
+  /** mediana de preço há ~7 dias */
+  priceMedianWeekAgo?: number | null;
+  /** fração das ofertas lidas que pertence ao maior vendedor (null se não houver ofertas lidas) */
+  topSellerShare?: number | null;
+  /** quantas ofertas foram lidas (até 50) */
+  offersRead: number;
+}
 
 export interface OpportunityInput {
   /** melhor posição de hoje entre as categorias em que aparece (1..20) */
@@ -15,125 +41,292 @@ export interface OpportunityInput {
   daysInTop: number;
   /** em quantas categorias aparece hoje */
   categoriesCount: number;
-  /** total de anúncios do produto no catálogo */
-  listings: number;
-  /** anúncios há 7 dias (para medir crescimento da concorrência) */
-  listingsWeekAgo?: number | null;
-  /** fração dos anúncios lidos que são Full / loja oficial */
-  fullShare: number;
-  officialShare: number;
-  priceMin: number | null;
-  priceMedian: number | null;
-  priceMax: number | null;
-  /** idade do produto no catálogo, em dias */
-  catalogAgeDays?: number | null;
   /** dias desde a primeira aparição no ranking */
   firstSeenDaysAgo?: number | null;
+  /** o produto apareceu depois do início da coleta (senão "novo" só reflete a data em que o app começou a coletar) */
+  enteredAfterStart?: boolean;
+  /** idade do produto no catálogo, em dias */
+  catalogAgeDays?: number | null;
+  /** null/undefined = sem dados de ofertas */
+  offers?: OfferData | null;
 }
 
 export interface OpportunityPrefs {
   priceMinPref: number;
   priceMaxPref: number;
-  weights: { demand: number; competition: number; price: number; novelty: number };
+  weights: { momentum: number; gap: number; niche: number };
 }
 
 export const DEFAULT_OPPORTUNITY_PREFS: OpportunityPrefs = {
   priceMinPref: 30,
   priceMaxPref: 300,
-  weights: { demand: 0.4, competition: 0.35, price: 0.15, novelty: 0.1 },
+  weights: { momentum: 0.2, gap: 0.4, niche: 0.4 },
 };
 
-export type OpportunityLevel = "forte" | "boa" | "fraca";
+/** Nichos com menos produtos que isso (com ofertas) não têm nota confiável. */
+export const NICHE_MIN_SIZE = 5;
 
-export interface OpportunityResult {
-  score: number;
-  level: OpportunityLevel;
-  parts: { demand: number; competition: number; price: number; novelty: number };
-  /** variação de posição em 14 dias: positivo = subiu (melhorou) */
-  positionChange: number;
-  badges: { text: string; tone: "green" | "amber" | "red" | "blue" }[];
+export type OpportunityLevel = "forte" | "boa" | "fraca";
+export type BadgeTone = "green" | "amber" | "red" | "blue";
+export interface OpportunityBadge {
+  text: string;
+  tone: BadgeTone;
 }
 
-export function computeOpportunity(i: OpportunityInput, prefs: OpportunityPrefs = DEFAULT_OPPORTUNITY_PREFS): OpportunityResult {
-  const badges: OpportunityResult["badges"] = [];
+// ---------------------------------------------------------------- Embalo
 
-  // ---- Demanda: posição, constância, tendência, presença em várias categorias
-  const posScore = piecewise(i.position, [
+export interface MomentumResult {
+  score: number;
+  /** variação de posição no histórico: positivo = subiu (melhorou) */
+  positionChange: number;
+  /** entrou no ranking nos últimos 7 dias */
+  isNew: boolean;
+  /** tem pelo menos 3 dias de histórico (senão a nota é quase neutra) */
+  hasHistory: boolean;
+  badges: OpportunityBadge[];
+}
+
+export function computeMomentum(i: OpportunityInput): MomentumResult {
+  const badges: OpportunityBadge[] = [];
+  const hist = i.positionHistory;
+  const hasHistory = hist.length >= 3;
+  const positionChange = hist.length >= 2 ? hist[0]!.position - i.position : 0;
+  // slope em posições/dia; negativo = o número da posição cai = subindo no ranking
+  const slope = hasHistory ? linearSlope(hist.map((h) => ({ x: h.day, y: h.position }))) : 0;
+
+  const jump = hist.length >= 2 ? clamp(50 + positionChange * 8) : 50;
+  const trend = clamp(50 - slope * 25);
+  const level = piecewise(i.position, [
     [1, 100],
     [5, 85],
     [10, 70],
     [20, 50],
   ]);
-  const consistency = clamp((i.daysInTop / 14) * 100);
-  // slope em posições/dia; negativo = posição caindo de número = subindo no ranking
-  const slope = i.positionHistory.length >= 3 ? linearSlope(i.positionHistory.map((h) => ({ x: h.day, y: h.position }))) : 0;
-  const first = i.positionHistory[0]?.position;
-  const positionChange = first != null ? first - i.position : 0;
-  const trendScore = clamp(50 - slope * 25);
-  const multiCat = Math.min(15, (i.categoriesCount - 1) * 5);
-  const demand = clamp(posScore * 0.55 + consistency * 0.25 + trendScore * 0.2 + multiCat);
+  const isNew = !!i.enteredAfterStart && i.firstSeenDaysAgo != null && i.firstSeenDaysAgo <= 7;
 
-  if (i.position <= 5) badges.push({ text: `Top ${i.position} da categoria`, tone: "green" });
+  let score = jump * 0.45 + trend * 0.35 + level * 0.2;
+  if (isNew) score = Math.max(score, 80);
+
+  if (isNew) badges.push({ text: "Entrou esta semana", tone: "green" });
   if (positionChange >= 3) badges.push({ text: `Subindo +${positionChange} posições`, tone: "green" });
-  else if (positionChange <= -3) badges.push({ text: `Caindo ${positionChange} posições`, tone: "amber" });
+  else if (positionChange <= -3) badges.push({ text: `Caindo ${Math.abs(positionChange)} posições`, tone: "amber" });
+  if (i.position <= 5) badges.push({ text: `Top ${i.position} da categoria`, tone: "green" });
   if (i.daysInTop >= 12) badges.push({ text: "Constante no top", tone: "blue" });
 
-  // ---- Concorrência: poucos anúncios, pouco Full/oficial, concorrência não crescendo
-  const listingsScore = piecewise(Math.log10(Math.max(1, i.listings)), [
+  return { score: Math.round(clamp(score)), positionChange, isNew, hasHistory, badges };
+}
+
+// ---------------------------------------------------------------- Brecha
+
+export type GapLabel = "livre" | "disputado" | "guerra";
+
+export interface GapResult {
+  score: number;
+  label: GapLabel;
+  /** variação da mediana de preço na semana (fração); null sem histórico */
+  priceChange: number | null;
+  parts: { concentration: number; priceStability: number; priceSlack: number; saturation: number };
+  badges: OpportunityBadge[];
+}
+
+/** Anúncios -> nota (poucos anúncios = alta). */
+const listingsScore = (n: number) =>
+  piecewise(Math.log10(Math.max(1, n)), [
     [Math.log10(3), 100],
     [Math.log10(10), 60],
     [Math.log10(30), 15],
     [Math.log10(100), 0],
   ]);
-  const growth = i.listingsWeekAgo && i.listingsWeekAgo > 0 ? (i.listings - i.listingsWeekAgo) / i.listingsWeekAgo : 0;
-  const competition = clamp(listingsScore - i.fullShare * 20 - i.officialShare * 15 - Math.max(0, growth) * 40);
 
-  if (i.listings <= 5) badges.push({ text: i.listings === 1 ? "Só 1 anúncio" : `Só ${i.listings} anúncios`, tone: "green" });
-  else if (i.listings >= 30) badges.push({ text: `${i.listings} anúncios`, tone: "red" });
-  if (i.fullShare === 0 && i.listings > 0) badges.push({ text: "Sem Full", tone: "blue" });
-  if (i.officialShare >= 0.5) badges.push({ text: "Loja oficial domina", tone: "amber" });
+export function computeGap(o: OfferData): GapResult {
+  const badges: OpportunityBadge[] = [];
+
+  // Concentração: um vendedor (ou loja oficial / Full) dominando os anúncios
+  const top = o.topSellerShare;
+  const known = top != null && o.offersRead >= 3;
+  const concentration = known
+    ? clamp(100 - top * 80 - o.officialShare * 60 - o.fullShare * 30)
+    : clamp(75 - o.officialShare * 40 - o.fullShare * 15);
+
+  // Estabilidade do preço: queda da mediana na semana indica guerra de preço
+  const priceChange =
+    o.priceMedian != null && o.priceMedianWeekAgo != null && o.priceMedianWeekAgo > 0
+      ? (o.priceMedian - o.priceMedianWeekAgo) / o.priceMedianWeekAgo
+      : null;
+  const priceStability =
+    priceChange == null
+      ? 60
+      : piecewise(priceChange, [
+          [-0.25, 0],
+          [-0.15, 30],
+          [-0.05, 70],
+          [0, 90],
+          [0.05, 100],
+        ]);
+
+  // Folga de preço: distância entre o menor preço e a mediana (espaço para entrar sem ser o mais barato)
+  const slack = o.priceMedian != null && o.priceMin != null && o.priceMedian > 0 ? (o.priceMedian - o.priceMin) / o.priceMedian : null;
+  const priceSlack =
+    slack == null
+      ? 50
+      : piecewise(slack, [
+          [0, 20],
+          [0.1, 60],
+          [0.2, 90],
+          [0.35, 100],
+          [0.6, 70],
+        ]);
+
+  // Saturação: quantos anúncios já existem e se a concorrência está crescendo
+  const growth = o.listingsWeekAgo && o.listingsWeekAgo > 0 ? (o.listings - o.listingsWeekAgo) / o.listingsWeekAgo : 0;
+  const growthScore = piecewise(growth, [
+    [0, 100],
+    [0.1, 80],
+    [0.3, 40],
+    [0.6, 0],
+  ]);
+  const saturation = clamp(listingsScore(o.listings) * 0.6 + growthScore * 0.4);
+
+  const score = Math.round(concentration * 0.3 + priceStability * 0.25 + priceSlack * 0.15 + saturation * 0.3);
+  const label: GapLabel = priceChange != null && priceChange <= -0.1 ? "guerra" : score >= 70 ? "livre" : "disputado";
+
+  if (label === "guerra") badges.push({ text: `Guerra de preço (${Math.round(priceChange! * 100)}% na semana)`, tone: "red" });
+  else if (label === "livre") badges.push({ text: "Brecha livre", tone: "green" });
+  else badges.push({ text: "Disputado", tone: "amber" });
+  if (o.listings <= 5) badges.push({ text: o.listings === 1 ? "Só 1 anúncio" : `Só ${o.listings} anúncios`, tone: "green" });
+  else if (o.listings >= 30) badges.push({ text: `${o.listings} anúncios`, tone: "red" });
+  if (o.fullShare === 0 && o.listings > 0) badges.push({ text: "Sem Full", tone: "blue" });
+  if (o.officialShare >= 0.5) badges.push({ text: "Loja oficial domina", tone: "amber" });
+  else if (known && top >= 0.5) badges.push({ text: "Um vendedor domina", tone: "amber" });
   if (growth >= 0.3) badges.push({ text: `Concorrência +${Math.round(growth * 100)}% na semana`, tone: "amber" });
-
-  // ---- Preço: ticket na faixa preferida e espaço entre menor e maior preço
-  const ticket = i.priceMedian ?? i.priceMin;
-  let inRange = 50;
-  if (ticket != null) {
-    if (ticket >= prefs.priceMinPref && ticket <= prefs.priceMaxPref) inRange = 100;
-    else if (ticket < prefs.priceMinPref) inRange = clamp((ticket / prefs.priceMinPref) * 70);
-    else inRange = clamp(100 - ((ticket - prefs.priceMaxPref) / prefs.priceMaxPref) * 100);
-  }
-  const spread = i.priceMin && i.priceMax && i.priceMin > 0 ? i.priceMax / i.priceMin - 1 : 0;
-  const spreadScore = piecewise(spread, [
-    [0, 30],
-    [0.3, 70],
-    [1, 100],
-  ]);
-  const price = clamp(inRange * 0.7 + spreadScore * 0.3);
-  if (ticket != null && (ticket < prefs.priceMinPref || ticket > prefs.priceMaxPref)) badges.push({ text: "Fora da sua faixa de preço", tone: "amber" });
-
-  // ---- Novidade: produto recente no catálogo ou recém-chegado ao ranking
-  let novelty = 30;
-  if (i.catalogAgeDays != null) novelty = piecewise(i.catalogAgeDays, [
-    [30, 100],
-    [180, 60],
-    [720, 20],
-  ]);
-  if (i.firstSeenDaysAgo != null && i.firstSeenDaysAgo <= 7) novelty = Math.max(novelty, 80);
-  if (i.catalogAgeDays != null && i.catalogAgeDays <= 90) badges.push({ text: "Novo no catálogo", tone: "blue" });
-
-  const w = prefs.weights;
-  const total = w.demand + w.competition + w.price + w.novelty || 1;
-  const score = Math.round((demand * w.demand + competition * w.competition + price * w.price + novelty * w.novelty) / total);
-  const level: OpportunityLevel = score >= 70 ? "forte" : score >= 50 ? "boa" : "fraca";
 
   return {
     score,
-    level,
-    parts: { demand: Math.round(demand), competition: Math.round(competition), price: Math.round(price), novelty: Math.round(novelty) },
-    positionChange,
+    label,
+    priceChange,
+    parts: {
+      concentration: Math.round(concentration),
+      priceStability: Math.round(priceStability),
+      priceSlack: Math.round(priceSlack),
+      saturation: Math.round(saturation),
+    },
     badges,
   };
 }
 
-/** Média simples útil para agregar oportunidades por categoria. */
-export const averageScore = (xs: number[]) => (xs.length ? Math.round(mean(xs)) : 0);
+// ---------------------------------------------------------------- Nicho
+
+export interface NicheMember {
+  listings: number;
+  fullShare: number;
+  officialShare: number;
+  /** preço típico (mediana, senão o menor) */
+  ticket: number | null;
+  /** subiu no ranking ou entrou na semana */
+  moving: boolean;
+}
+
+export interface NicheResult {
+  score: number;
+  /** produtos do nicho com dados de ofertas */
+  size: number;
+  parts: { competition: number; priceFit: number; dynamism: number };
+}
+
+/** Nota do nicho (categoria) a partir dos produtos que aparecem nele; null se tiver poucos produtos. */
+export function computeNiche(members: NicheMember[], prefs: Pick<OpportunityPrefs, "priceMinPref" | "priceMaxPref"> = DEFAULT_OPPORTUNITY_PREFS): NicheResult | null {
+  const size = members.length;
+  if (size < NICHE_MIN_SIZE) return null;
+
+  // Concorrência do nicho: anúncios típicos por produto + peso de Full e lojas oficiais
+  const competition = clamp(
+    listingsScore(median(members.map((m) => m.listings))) - mean(members.map((m) => m.fullShare)) * 20 - mean(members.map((m) => m.officialShare)) * 20,
+  );
+  // Aderência de preço: quantos produtos do nicho estão na sua faixa (Configurações)
+  const inRange = members.filter((m) => m.ticket != null && m.ticket >= prefs.priceMinPref && m.ticket <= prefs.priceMaxPref).length / size;
+  const priceFit = inRange * 100;
+  // Movimento: parcela do nicho que está subindo ou entrou há pouco (o ML não dá vendas; este é o sinal de demanda viva)
+  const moving = members.filter((m) => m.moving).length / size;
+  const dynamism = piecewise(moving, [
+    [0, 30],
+    [0.2, 70],
+    [0.4, 100],
+  ]);
+
+  return {
+    score: Math.round(competition * 0.45 + priceFit * 0.3 + dynamism * 0.25),
+    size,
+    parts: { competition: Math.round(competition), priceFit: Math.round(priceFit), dynamism: Math.round(dynamism) },
+  };
+}
+
+// ---------------------------------------------------------------- Nota final
+
+export interface OpportunityResult {
+  /** média ponderada dos indicadores disponíveis (pesos 20/40/40 quando os três existem) */
+  score: number;
+  level: OpportunityLevel;
+  /** os três indicadores estão disponíveis */
+  complete: boolean;
+  momentum: MomentumResult;
+  gap: GapResult | null;
+  niche: NicheResult | null;
+  /** variação de posição: positivo = subiu */
+  positionChange: number;
+  badges: OpportunityBadge[];
+}
+
+export interface ScoreItem {
+  id: string;
+  /** categoria (nicho) em que o produto é avaliado */
+  categoryId: string;
+  input: OpportunityInput;
+}
+
+const levelOf = (score: number): OpportunityLevel => (score >= 70 ? "forte" : score >= 50 ? "boa" : "fraca");
+
+/** Pontua todos os produtos de uma vez (o Nicho depende dos demais produtos da mesma categoria). */
+export function scoreOpportunities(items: ScoreItem[], prefs: OpportunityPrefs = DEFAULT_OPPORTUNITY_PREFS): Map<string, OpportunityResult> {
+  const momentum = new Map(items.map((it) => [it.id, computeMomentum(it.input)]));
+  const gap = new Map<string, GapResult>();
+  const byNiche = new Map<string, NicheMember[]>();
+  for (const it of items) {
+    const o = it.input.offers;
+    if (!o) continue;
+    gap.set(it.id, computeGap(o));
+    const m = momentum.get(it.id)!;
+    const list = byNiche.get(it.categoryId) ?? [];
+    list.push({
+      listings: o.listings,
+      fullShare: o.fullShare,
+      officialShare: o.officialShare,
+      ticket: o.priceMedian ?? o.priceMin,
+      moving: m.positionChange >= 2 || m.isNew,
+    });
+    byNiche.set(it.categoryId, list);
+  }
+  const niches = new Map<string, NicheResult | null>();
+  for (const [cat, members] of byNiche) niches.set(cat, computeNiche(members, prefs));
+
+  const out = new Map<string, OpportunityResult>();
+  for (const it of items) {
+    const m = momentum.get(it.id)!;
+    const g = gap.get(it.id) ?? null;
+    const n = niches.get(it.categoryId) ?? null;
+    const parts = [
+      { w: prefs.weights.momentum, s: m.score },
+      ...(g ? [{ w: prefs.weights.gap, s: g.score }] : []),
+      ...(n ? [{ w: prefs.weights.niche, s: n.score }] : []),
+    ];
+    const totalW = parts.reduce((a, p) => a + p.w, 0) || 1;
+    const score = Math.round(parts.reduce((a, p) => a + p.w * p.s, 0) / totalW);
+
+    const badges = [...m.badges, ...(g?.badges ?? [])];
+    if (n && n.score >= 70) badges.push({ text: "Nicho aquecido", tone: "blue" });
+    else if (n && n.score < 40) badges.push({ text: "Nicho concorrido", tone: "amber" });
+    if (it.input.catalogAgeDays != null && it.input.catalogAgeDays <= 90) badges.push({ text: "Novo no catálogo", tone: "blue" });
+
+    out.set(it.id, { score, level: levelOf(score), complete: !!g && !!n, momentum: m, gap: g, niche: n, positionChange: m.positionChange, badges });
+  }
+  return out;
+}

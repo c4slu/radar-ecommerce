@@ -7,6 +7,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { getSettings } from "@/lib/data";
 import { brl, dateBr, num, pct } from "@/lib/format";
 import { applyFilters, categoryTree, loadOpportunities, type Opportunity, type OpportunityFilters } from "@/lib/opportunities";
+import { IncompleteNote, Indicators, INDICATORS } from "./indicators";
 import { Sparkline } from "./sparkline";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +25,8 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     throw err;
   };
   let setupNeeded = false;
-  const [{ day, items }, tree, settings, lastRun] = await Promise.all([
-    loadOpportunities().catch((e) => (missingTables(e), (setupNeeded = true), { day: null, items: [] })),
+  const [{ day, items, offersAvailable }, tree, settings, lastRun] = await Promise.all([
+    loadOpportunities().catch((e) => (missingTables(e), (setupNeeded = true), { day: null, items: [], offersAvailable: false })),
     categoryTree().catch((e) => (missingTables(e), { cats: [], byId: new Map(), rootOf: (id: string) => id })),
     getSettings(),
     getDb()
@@ -45,7 +46,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     priceMax: sp.pmax != null ? (sp.pmax === "" ? undefined : parseLocaleNumber(sp.pmax)) : settings.oppPriceMax,
     noFull: sp.nofull === "1",
     onlyNew: sp.novos === "1",
-    sort: (["score", "position", "listings", "price"] as const).find((s) => s === sp.ordem) ?? "score",
+    sort: (["score", "momentum", "gap", "niche", "position", "listings", "price"] as const).find((s) => s === sp.ordem) ?? "score",
   };
   const filtered = applyFilters(items, filters, tree.rootOf);
   const shown = filtered.slice(0, 60);
@@ -68,7 +69,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     <div className="space-y-6">
       <PageHeader
         icon={Sparkles} title="Oportunidades"
-        subtitle="Produtos entre os mais vendidos do Mercado Livre com poucos anúncios concorrentes."
+        subtitle={`Nota = ${INDICATORS.momentum.name} ${INDICATORS.momentum.weight}% + ${INDICATORS.gap.name} ${INDICATORS.gap.weight}% + ${INDICATORS.niche.name} ${INDICATORS.niche.weight}%, entre os mais vendidos do Mercado Livre.`}
       />
 
       {setupNeeded ? (
@@ -92,9 +93,18 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         </div>
       ) : (
         <>
+          {!offersAvailable && (
+            <div className="card border-amber-300 text-sm dark:border-amber-700">
+              <p className="font-medium">Nota incompleta: o Mercado Livre não liberou os dados de ofertas.</p>
+              <p className="mt-1 text-zinc-500">
+                {INDICATORS.gap.name} e {INDICATORS.niche.name} dependem dos anúncios de cada produto. Enquanto isso a nota usa só o {INDICATORS.momentum.name}. Veja a permissão da
+                aplicação no DevCenter do ML.
+              </p>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi label="Produtos analisados" value={num(items.length)} hint={`ranking de ${dateBr(day)}`} />
-            <Kpi label="Oportunidades fortes" value={num(strong)} hint="score 70 ou mais" />
+            <Kpi label="Oportunidades fortes" value={num(strong)} hint="nota 70 ou mais" />
             <Kpi label="Nos seus critérios" value={num(filtered.length)} hint={touched ? "filtros atuais" : "até " + settings.oppMaxListings + " anúncios, " + brl(settings.oppPriceMin, 0) + "–" + brl(settings.oppPriceMax, 0)} />
             <Kpi
               label="Última coleta"
@@ -144,7 +154,10 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             <label className="block">
               <span className="label">Ordenar por</span>
               <select name="ordem" defaultValue={filters.sort} className="input">
-                <option value="score">Melhor score</option>
+                <option value="score">Melhor nota</option>
+                <option value="momentum">{INDICATORS.momentum.name}</option>
+                <option value="gap">{INDICATORS.gap.name}</option>
+                <option value="niche">{INDICATORS.niche.name}</option>
                 <option value="position">Posição no ranking</option>
                 <option value="listings">Menos anúncios</option>
                 <option value="price">Menor preço</option>
@@ -244,9 +257,11 @@ function OpportunityCard({ o }: { o: Opportunity }) {
         </div>
       </div>
 
+      <Indicators result={r} compact />
+
       <div className="grid grid-cols-4 gap-2 text-xs">
         <Stat label="Posição" value={`#${o.position}`} />
-        <Stat label="Anúncios" value={num(o.listings)} strong={o.listings <= 5} />
+        <Stat label="Anúncios" value={num(o.listings)} strong={o.listings != null && o.listings <= 5} />
         <Stat
           label="Preço"
           value={brl(o.priceMin, 0)}
@@ -265,6 +280,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
         </div>
         <Sparkline points={o.positions} />
       </div>
+      <IncompleteNote result={r} />
 
       <div className="above-link mt-auto flex items-center gap-2 border-t border-[var(--border)] pt-3">
         <Link href={`/calculadora${o.priceMedian ?? o.priceMin ? `?preco=${o.priceMedian ?? o.priceMin}` : ""}`} className="btn">

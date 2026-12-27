@@ -135,7 +135,7 @@ export function SimpleCalculator({ initialPrice, initialCost }: { initialPrice: 
 
       <div className="space-y-4">
         <div className="card">
-          <div className="text-xs uppercase tracking-wide text-zinc-400">Lucro por unidade</div>
+          <div className="text-[13px] text-zinc-400">Lucro por unidade</div>
           <div className={`mt-1 text-4xl font-semibold ${tone}`} aria-live="polite">
             {ready ? brl(result.profit) : "-"}
           </div>
@@ -188,7 +188,7 @@ export function SimpleCalculator({ initialPrice, initialCost }: { initialPrice: 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0">
-      <div className="text-xs uppercase tracking-wide text-zinc-400">{label}</div>
+      <div className="text-[13px] text-zinc-400">{label}</div>
       <div className="whitespace-nowrap font-medium">{value}</div>
       {hint && <div className="muted whitespace-nowrap text-xs">{hint}</div>}
     </div>

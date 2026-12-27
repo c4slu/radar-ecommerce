@@ -1,68 +1,114 @@
 @import "tailwindcss";
 
 /*
- * Design system do Radar (ui-ux-pro-max: "Analytics Dashboard" + paleta E-commerce)
- * - Data-Dense Dashboard: cards de KPI, grade, tooltips, linhas destacadas ao passar o mouse
- * - Verde = lucro/oportunidade, laranja = atenção, vermelho = prejuízo/risco
- * - Tema claro/escuro por classe .dark no <html> (botão na barra lateral)
+ * Identidade visual do Radar = a mesma do app "Gastos pessoais":
+ * preto puro, superfícies cinza estilo iOS, verde-limão de destaque, cartões bem arredondados,
+ * botões em pílula, barra superior translúcida, números tabulares. Só tema escuro.
+ * Os tokens abaixo também redefinem as paletas do Tailwind (emerald/red/amber/sky/zinc/slate),
+ * então classes como text-red-600 ou bg-emerald-50 já saem na cor da identidade.
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* inline: a variável da fonte (next/font) fica no <body>, então o valor é resolvido no elemento */
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme {
+  --color-lime: #b6f23f;
+  --color-ios-red: #ff453a;
+  --color-ios-orange: #ff9f0a;
 
-  /* marca */
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-400: #34d399;
-  --color-brand-500: #10b981;
-  --color-brand-600: #059669;
-  --color-brand-700: #047857; /* botões no claro: 5,5:1 com branco */
-  --color-brand-800: #065f46;
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
+  /* marca = verde-limão */
+  --color-brand-50: rgba(182, 242, 63, 0.14);
+  --color-brand-100: rgba(182, 242, 63, 0.2);
+  --color-brand-400: #b6f23f;
+  --color-brand-500: #b6f23f;
+  --color-brand-600: #b6f23f;
+  --color-brand-700: #b6f23f;
+  --color-brand-800: #c9f76a;
+  --color-accent-500: #ff9f0a;
+  --color-accent-600: #ff9f0a;
+
+  /* paletas redefinidas: tintas viram fundos translúcidos, tons fortes viram a cor da identidade */
+  --color-emerald-50: rgba(182, 242, 63, 0.14);
+  --color-emerald-200: rgba(182, 242, 63, 0.3);
+  --color-emerald-300: #b6f23f;
+  --color-emerald-400: #b6f23f;
+  --color-emerald-500: #b6f23f;
+  --color-emerald-600: #b6f23f;
+  --color-emerald-700: #b6f23f;
+  --color-emerald-800: #b6f23f;
+  --color-green-500: #b6f23f;
+
+  --color-red-50: rgba(255, 69, 58, 0.16);
+  --color-red-200: rgba(255, 69, 58, 0.3);
+  --color-red-300: #ffb3ad;
+  --color-red-400: #ff453a;
+  --color-red-500: #ff453a;
+  --color-red-600: #ff453a;
+  --color-red-700: #ff453a;
+  --color-red-800: #ffb3ad;
+
+  --color-amber-50: rgba(255, 159, 10, 0.16);
+  --color-amber-200: rgba(255, 159, 10, 0.3);
+  --color-amber-300: #ff9f0a;
+  --color-amber-400: #ff9f0a;
+  --color-amber-500: #ff9f0a;
+  --color-amber-600: #ff9f0a;
+  --color-amber-700: #ff9f0a;
+  --color-amber-800: #ff9f0a;
+
+  --color-sky-50: rgba(100, 210, 255, 0.14);
+  --color-sky-200: rgba(100, 210, 255, 0.3);
+  --color-sky-300: #64d2ff;
+  --color-sky-600: #64d2ff;
+  --color-sky-700: #64d2ff;
+  --color-sky-800: #64d2ff;
+  --color-sky-900: #64d2ff;
+
+  --color-slate-100: #2c2c2e;
+  --color-slate-200: #38383a;
+  --color-slate-300: #98989f;
+  --color-slate-700: #98989f;
+  --color-slate-800: #2c2c2e;
+  --color-slate-950: #000000;
+  --color-zinc-100: #2c2c2e;
+  --color-zinc-200: #38383a;
+  --color-zinc-300: #98989f;
+  --color-zinc-400: #98989f;
+  --color-zinc-500: #98989f;
+  --color-zinc-700: #98989f;
+  --color-zinc-800: #2c2c2e;
+  --color-zinc-950: #000000;
 }
 
-/* superfícies e texto por tema (usadas pelos componentes e pelos gráficos) */
 :root {
-  color-scheme: light;
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --fg: #0f172a;
-  --fg-muted: #475569; /* 7,5:1 sobre branco */
-  --chart-1: #059669;
-  --chart-2: #2563eb;
-  --chart-3: #ea580c;
-  --chart-4: #9333ea;
-  --chart-5: #64748b;
-  --chart-grid: #e2e8f0;
-  --chart-axis: #64748b;
-  --tooltip-bg: #ffffff;
-  --tooltip-fg: #0f172a;
-}
-.dark {
   color-scheme: dark;
-  --bg: #0b0f17;
-  --surface: #111827;
-  --surface-2: #1a2232;
-  --border: #243044;
-  --fg: #f1f5f9;
-  --fg-muted: #a3b1c6; /* 7,9:1 sobre a superfície escura */
-  --chart-1: #34d399;
-  --chart-2: #60a5fa;
-  --chart-3: #fb923c;
-  --chart-4: #c084fc;
-  --chart-5: #94a3b8;
-  --chart-grid: #243044;
-  --chart-axis: #8b9ab0;
-  --tooltip-bg: #1a2232;
-  --tooltip-fg: #f1f5f9;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --border: #38383a;
+  --fg: #ffffff;
+  --fg-muted: #98989f;
+  --dim: #636366;
+  --lime: #b6f23f;
+  --lime-bg: rgba(182, 242, 63, 0.14);
+  --red: #ff453a;
+  --red-bg: rgba(255, 69, 58, 0.16);
+  --orange: #ff9f0a;
+  --r1: 28px;
+  --r2: 18px;
+  --r3: 12px;
+  --chart-1: #b6f23f;
+  --chart-2: #64d2ff;
+  --chart-3: #ff9f0a;
+  --chart-4: #bf5af2;
+  --chart-5: #98989f;
+  --chart-grid: #38383a;
+  --chart-axis: #98989f;
+  --tooltip-bg: #2c2c2e;
+  --tooltip-fg: #ffffff;
 }
 
 html {
@@ -77,38 +123,32 @@ html {
 body {
   background: var(--bg);
   color: var(--fg);
-  font-feature-settings: "cv11", "ss01"; /* Inter: dígitos mais legíveis em tabelas */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 ::selection {
-  background: color-mix(in srgb, var(--color-brand-500) 28%, transparent);
-  color: var(--fg);
+  background: rgba(255, 255, 255, 0.85);
+  color: #000;
 }
 input,
 textarea {
-  caret-color: var(--color-brand-600);
+  caret-color: var(--fg);
 }
 html {
   scrollbar-color: color-mix(in srgb, var(--fg-muted) 45%, transparent) transparent;
-  accent-color: var(--color-brand-600);
-}
-.dark input,
-.dark textarea {
-  caret-color: var(--color-brand-400);
+  accent-color: var(--lime);
 }
 
 .tabular-nums,
 td {
   font-variant-numeric: tabular-nums;
-}
-
-/* Contraste mínimo de 4,5:1 para textos secundários nos dois temas.
-   O zinc-400 (dicas) reprova sobre branco e o zinc-500 reprova sobre o fundo escuro. */
-:root:not(.dark) .text-zinc-400 {
-  color: #64748b;
-}
-.dark .text-zinc-500,
-.dark .text-zinc-400 {
-  color: var(--fg-muted);
 }
 
 /* Cursor de clique em todo controle: o Tailwind v4 removeu o padrão dos botões */
@@ -123,9 +163,9 @@ td {
 /* em @layer base: assim .input / .money-field (camada components) podem trocar o contorno pelo anel próprio */
 @layer base {
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 2px;
-    border-radius: 6px;
+    outline: 2px solid var(--fg);
+    outline-offset: 3px;
+    border-radius: 10px;
   }
 }
 
@@ -171,7 +211,7 @@ td {
   0% {
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-500) 0%, transparent);
     border-color: var(--color-brand-500);
-    background-color: color-mix(in srgb, var(--color-brand-500) 14%, var(--surface-2));
+    background-color: var(--lime-bg);
   }
   100% {
     box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-brand-500) 0%, transparent);
@@ -230,71 +270,84 @@ td {
 }
 
 @layer components {
+  /* superfície em camadas, sem borda: o contraste vem do cinza, como no app de gastos */
   .card {
-    @apply rounded-2xl border p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)];
+    @apply p-5;
+    border-radius: var(--r1);
     background: var(--surface);
-    border-color: var(--border);
   }
   .card-hover {
-    @apply transition-[border-color,box-shadow] duration-150;
+    @apply transition-colors duration-150;
   }
   .card-hover:hover {
-    border-color: color-mix(in srgb, var(--color-brand-500) 45%, var(--border));
-    box-shadow: 0 4px 16px rgb(15 23 42 / 0.06);
+    background: color-mix(in srgb, var(--surface) 88%, white);
   }
   .input {
-    @apply w-full rounded-lg border px-3 py-2 text-sm transition-colors duration-150 placeholder:text-zinc-400;
-    min-height: 40px;
-    background: var(--surface);
-    border-color: var(--border);
-  }
-  .input:hover {
-    border-color: color-mix(in srgb, var(--fg-muted) 40%, var(--border));
+    @apply w-full px-3 text-base transition-shadow duration-150 placeholder:text-zinc-400;
+    min-height: 44px;
+    border-radius: var(--r3);
+    background: var(--surface-3);
+    border: 0;
+    color: var(--fg);
   }
   .input:focus,
   .input:focus-visible {
     outline: none;
-    border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+    box-shadow: 0 0 0 2px var(--fg);
   }
+  select.input {
+    appearance: none;
+    padding-right: 34px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--fg-muted) 50%), linear-gradient(135deg, var(--fg-muted) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  /* botão principal: pílula branca com texto preto */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white transition-[background-color,color,transform] duration-150 hover:bg-brand-800 active:bg-brand-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-brand-500 dark:text-zinc-950 dark:hover:bg-brand-400;
-    min-height: 40px;
+    @apply inline-flex items-center justify-center gap-2 px-5 text-[15px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--fg);
+    color: #000;
+  }
+  .btn:hover {
+    background: #e5e5ea;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
-    min-height: 40px;
-    background: var(--surface);
-    border-color: var(--border);
+    @apply inline-flex items-center justify-center gap-2 px-5 text-[15px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--surface-2);
     color: var(--fg);
   }
   .btn-secondary:hover {
-    background: var(--surface-2);
+    background: var(--surface-3);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-150;
+    @apply inline-flex items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors duration-150;
     min-height: 40px;
+    border-radius: 999px;
     color: var(--fg-muted);
   }
   .btn-ghost:hover {
     background: var(--surface-2);
     color: var(--fg);
   }
-  /* campo com prefixo (R$): mesmas cores e foco do .input */
   .money-field {
-    background: var(--surface-2);
-    border-color: var(--border);
-    transition: border-color 150ms, box-shadow 150ms;
+    background: var(--surface-3);
+    border: 0;
+    border-radius: var(--r3);
+    transition: box-shadow 150ms;
   }
   .money-field:focus-within {
-    border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+    box-shadow: 0 0 0 2px var(--fg);
   }
   .money-field input:focus-visible {
     outline: none;
   }
   .label {
-    @apply mb-1.5 block text-xs font-medium;
+    @apply mb-1.5 block text-[13px] font-medium;
     color: var(--fg-muted);
   }
   .muted {
@@ -306,25 +359,55 @@ td {
   .divider {
     border-color: var(--border);
   }
-  /* linhas de tabela destacadas ao passar o mouse (padrão data-dense) */
+  /* barra superior translúcida (iOS) */
+  .topbar {
+    background: rgba(0, 0, 0, 0.72);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  /* controle segmentado da navegação */
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg a {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg-muted);
+    transition: background-color 250ms var(--ease-out), color 250ms;
+  }
+  .seg a[aria-current="page"] {
+    background: var(--surface-3);
+    color: var(--fg);
+  }
+  /* número de destaque */
+  .fig {
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+  }
   .table-rows tbody tr {
     @apply transition-colors duration-100;
   }
-  /* hover só em linha que leva a algum lugar: destaque = área clicável */
   .table-rows tbody tr:has(.row-link) {
     position: relative;
     cursor: pointer;
   }
   .table-rows tbody tr:has(.row-link):hover {
-    background: var(--surface-2);
+    background: rgba(255, 255, 255, 0.04);
   }
-  .table-rows tbody tr:has(.row-link):hover .row-link {
-    color: var(--color-brand-700);
-  }
-  .dark .table-rows tbody tr:has(.row-link):hover .row-link {
-    color: var(--color-brand-400);
-  }
-  /* link "esticado": cobre a linha/card inteiro; outros controles ficam acima dele */
   .row-link::after,
   .card-link::after {
     content: "";
@@ -335,8 +418,6 @@ td {
     position: relative;
     z-index: 1;
   }
-  /* células com nome/link (produto, fornecedor) não encolhem a uma palavra por linha no celular:
-     a tabela rola dentro do card */
   .table-rows td:has(> a),
   .table-rows td:has(> span > a) {
     min-width: 14rem;

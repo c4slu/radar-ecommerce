@@ -78,7 +78,7 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
               <div>
                 <div className="text-xs text-zinc-500">Nota de oportunidade</div>
                 <div className="flex items-center gap-2">
-                  <span className="text-4xl font-bold">{opp.result.score}</span>
+                  <span className="fig text-[56px]">{opp.result.score}</span>
                   <Badge tone={LEVEL_TONE[opp.result.level]}>{opp.result.level}</Badge>
                 </div>
               </div>
@@ -167,7 +167,7 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
     <div className="card p-3">
-      <div className="text-xs uppercase tracking-wide text-zinc-400">{label}</div>
+      <div className="text-[13px] text-zinc-400">{label}</div>
       <div className="font-semibold">{value}</div>
     </div>
   );

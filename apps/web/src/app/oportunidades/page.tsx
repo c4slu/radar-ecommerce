@@ -94,7 +94,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       ) : (
         <>
           {!offersAvailable && (
-            <div className="card border-amber-300 text-sm dark:border-amber-700">
+            <div className="card bg-[rgba(255,159,10,0.16)] text-sm">
               <p className="font-medium">Nota incompleta: o Mercado Livre não liberou os dados de ofertas.</p>
               <p className="mt-1 text-zinc-500">
                 {INDICATORS.gap.name} e {INDICATORS.niche.name} dependem dos anúncios de cada produto. Enquanto isso a nota usa só o {INDICATORS.momentum.name}. Veja a permissão da
@@ -215,7 +215,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
                     {trends.map((t) => (
-                      <span key={t.term} className="rounded-full border border-zinc-200 px-2 py-0.5 text-xs dark:border-zinc-700">
+                      <span key={t.term} className="surface-2 rounded-full px-2.5 py-0.5 text-xs font-medium">
                         {t.term}
                       </span>
                     ))}
@@ -252,7 +252,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
           <p className="mt-0.5 truncate text-xs text-zinc-500">{o.categoryPath}</p>
         </div>
         <div className="shrink-0 text-center">
-          <div className="text-2xl font-bold leading-none">{r.score}</div>
+          <div className="fig text-[32px]">{r.score}</div>
           <Badge tone={LEVEL_TONE[r.level]}>{r.level}</Badge>
         </div>
       </div>
@@ -299,7 +299,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
 function Stat({ label, value, strong, sub }: { label: string; value: string; strong?: boolean; sub?: string }) {
   return (
     <div className="min-w-0">
-      <div className="text-xs uppercase tracking-wide text-zinc-400">{label}</div>
+      <div className="text-[13px] text-zinc-400">{label}</div>
       <div className={`whitespace-nowrap font-medium ${strong ? "text-emerald-700 dark:text-emerald-400" : ""}`}>{value}</div>
       {sub && <div className="muted whitespace-nowrap">{sub}</div>}
     </div>
@@ -310,8 +310,8 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   return (
     <div className="card">
       <div className="text-xs text-zinc-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-zinc-400">{hint}</div>}
+      <div className="fig mt-2 text-[32px]">{value}</div>
+      {hint && <div className="mt-1.5 text-[13px] text-zinc-400">{hint}</div>}
     </div>
   );
 }

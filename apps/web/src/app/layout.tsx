@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { AppShell, type EnvBadge } from "@/components/app-shell";
-import { THEME_SCRIPT } from "@/components/theme-toggle";
 import { supabaseConfigured } from "@/lib/supabase/server";
 import { signOut } from "./login/actions";
 import "./globals.css";
@@ -12,10 +11,8 @@ export const metadata: Metadata = { title: "Radar", description: "Oportunidades,
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0f17" },
-  ],
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 /** Em qual banco o app está: evita confundir desenvolvimento com produção. */
@@ -28,12 +25,8 @@ function envBadge(): EnvBadge | null {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // o <html> fica sem className controlado pelo React: a classe .dark é do script/botão de tema
-    // (se o React controlasse o className, um re-render apagaria o tema escolhido)
-    <html lang="pt-BR" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
+    // identidade do app de gastos: só tema escuro (a classe .dark ativa as variantes dark:)
+    <html lang="pt-BR" className="dark">
       <body className={`${inter.variable} min-h-screen font-sans antialiased`}>
         <AppShell env={envBadge()} signOut={signOut} showSignOut={supabaseConfigured()}>
           {children}

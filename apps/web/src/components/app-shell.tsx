@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calculator, LogOut, Settings, Sparkles, type LucideIcon } from "lucide-react";
+import { Calculator, LogOut, Settings, Sparkles, Store, type LucideIcon } from "lucide-react";
 
 interface NavItem {
   href: string;
@@ -12,6 +12,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { href: "/oportunidades", label: "Oportunidades", icon: Sparkles },
+  { href: "/anuncios", label: "Anúncios", icon: Store },
   { href: "/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/configuracoes", label: "Ajustes", icon: Settings },
 ];

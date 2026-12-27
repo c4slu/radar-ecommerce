@@ -421,3 +421,36 @@ export const supplierFeedItems = pgTable(
   },
   (t) => [uniqueIndex("supplier_feed_items_unique").on(t.feedId, t.externalId), index("supplier_feed_items_feed_idx").on(t.feedId)],
 );
+
+// ---------- Meus anúncios (dados da própria conta no Mercado Livre) ----------
+
+/** Um registro por anúncio seu: métricas sincronizadas do ML + lote e custos digitados no app. */
+export const mlListings = pgTable("ml_listings", {
+  itemId: text("item_id").primaryKey(),
+  title: text("title").notNull(),
+  permalink: text("permalink"),
+  thumbnail: text("thumbnail"),
+  /** active | paused | closed (saiu da lista de ativos e pausados) */
+  status: text("status").notNull(),
+  listingType: text("listing_type"),
+  price: money("price"),
+  available: integer("available").notNull().default(0),
+  pictures: integer("pictures"),
+  createdOn: date("created_on"),
+  // digitados pelo usuário (a sincronização nunca altera)
+  lotQuantity: integer("lot_quantity"),
+  lotStartedOn: date("lot_started_on"),
+  unitCost: money("unit_cost"),
+  shippingPerUnit: money("shipping_per_unit").notNull().default(0),
+  otherPerUnit: money("other_per_unit").notNull().default(0),
+  // medidos de measured_from até a sincronização
+  measuredFrom: date("measured_from").notNull(),
+  visits: integer("visits"),
+  sold: integer("sold").notNull().default(0),
+  revenue: money("revenue").notNull().default(0),
+  fees: money("fees").notNull().default(0),
+  lastSaleOn: date("last_sale_on"),
+  /** [{ d: "2026-12-27", v: visitas, s: unidades vendidas }] */
+  daily: jsonb("daily"),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+});

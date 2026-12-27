@@ -2,7 +2,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, mlBestsellerRanks, mlCatalogProducts, mlCategories, mlOfferSnapshots } from "@radar/db";
 import { median } from "@radar/core";
 import { MlError } from "./auth";
-import { getCatalogProduct, getCategory, getHighlights, getProductOffers, mapLimit, ROOT_CATEGORIES } from "./catalog";
+import { isPolicyAgentBlock } from "./api";
+import { getCatalogProduct, getCategory, getHighlights, getProductOffers, mapLimit, ROOT_CATEGORIES, type ProductOffers } from "./catalog";
 
 export const todayBrt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
@@ -45,6 +46,16 @@ export async function syncCategoryTree(): Promise<number> {
   return count;
 }
 
+/** Quantas respostas 403 PolicyAgent seguidas em /products/{id}/items interrompem o passo de ofertas. */
+export const OFFERS_BLOCK_THRESHOLD = 5;
+
+export const OFFERS_BLOCK_MESSAGE =
+  "O Mercado Livre bloqueou GET /products/{id}/items (403 PolicyAgent) para a aplicação: sem a permissão funcional desse recurso " +
+  "não há dados de concorrência (anúncios e preços). O ranking de mais vendidos e os produtos de catálogo foram gravados normalmente. " +
+  "Como resolver: no DevCenter (developers.mercadolivre.com.br > Minhas aplicações > sua aplicação > Permissões funcionais) " +
+  "habilite a permissão que cobre o catálogo/produtos, salve, reconecte o Mercado Livre em Configurações e rode a coleta de novo. " +
+  "Referência: https://developers.mercadolivre.com.br/permissoes-funcionais";
+
 export interface BestsellerRun {
   categories: number;
   ranks: number;
@@ -52,6 +63,8 @@ export interface BestsellerRun {
   newProducts: number;
   snapshots: number;
   errors: string[];
+  /** definido quando o passo de ofertas foi interrompido por bloqueio de permissão (403 PolicyAgent) */
+  offersBlocked?: string;
   /** só no dry-run: amostra do que seria gravado */
   sample?: { id: string; name: string; listings: number; priceMin: number | null }[];
 }
@@ -119,6 +132,7 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
   );
   const sample: { id: string; name: string; listings: number; priceMin: number | null }[] = [];
   let done = 0;
+  let policyStreak = 0; // 403 PolicyAgent seguidos nas ofertas (circuit breaker)
   await mapLimit(ids, 4, async (id) => {
     try {
       if (!known.has(id)) {
@@ -143,7 +157,27 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
       } else if (!opts.dryRun) {
         await db.update(mlCatalogProducts).set({ lastSeen: day }).where(eq(mlCatalogProducts.id, id));
       }
-      const { total, offers } = await getProductOffers(id);
+      // circuit breaker: com o recurso bloqueado, não adianta insistir produto a produto
+      if (run.offersBlocked) return;
+      let po: ProductOffers;
+      try {
+        po = await getProductOffers(id);
+        policyStreak = 0;
+      } catch (err) {
+        if (isPolicyAgentBlock(err)) {
+          // chamadas que já estavam em andamento quando o breaker abriu só são descartadas
+          if (!run.offersBlocked) {
+            run.errors.push(`produto ${id}: ${err.message}`);
+            if (++policyStreak >= OFFERS_BLOCK_THRESHOLD) {
+              run.offersBlocked = OFFERS_BLOCK_MESSAGE;
+              log(`${policyStreak} bloqueios seguidos (403 PolicyAgent): interrompendo o passo de ofertas. Os produtos novos ainda serão registrados.`);
+            }
+          }
+          return;
+        }
+        throw err;
+      }
+      const { total, offers } = po;
       run.products++;
       const prices = offers.map((o) => o.price).sort((a, b) => a - b);
       const snap = {

@@ -4,6 +4,20 @@ import { getDb, jobRuns } from "@radar/db";
 export const isDryRun = process.argv.includes("--dry-run");
 
 /**
+ * Falha esperada e acionável, depois de gravar dado válido (ex.: ranking salvo, mas a concorrência
+ * bloqueada pelo ML). O job vira `error` em job_runs (o enum só tem success/error) e o workflow
+ * fica vermelho, mas com `itemsProcessed` preenchido, mensagem limpa e sem stack trace.
+ */
+export class PartialJobError extends Error {
+  constructor(
+    message: string,
+    public itemsProcessed: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
  * Executa um job registrando início/fim/erro em `job_runs`.
  * Com --dry-run não toca no banco: só imprime o que faria.
  */
@@ -23,8 +37,12 @@ export async function runJob(name: string, fn: () => Promise<number>): Promise<v
       .where(eq(jobRuns.id, run!.id));
     console.log(`[${name}] ok: ${n} itens`);
   } catch (err) {
-    const msg = err instanceof Error ? (err.stack ?? err.message) : String(err);
-    await db.update(jobRuns).set({ status: "error", finishedAt: new Date(), error: msg }).where(eq(jobRuns.id, run!.id));
+    const partial = err instanceof PartialJobError ? err : null;
+    const msg = partial ? partial.message : err instanceof Error ? (err.stack ?? err.message) : String(err);
+    await db
+      .update(jobRuns)
+      .set({ status: "error", finishedAt: new Date(), error: msg, ...(partial ? { itemsProcessed: partial.itemsProcessed } : {}) })
+      .where(eq(jobRuns.id, run!.id));
     console.error(`[${name}] erro:`, msg);
     process.exitCode = 1;
   } finally {

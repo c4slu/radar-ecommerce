@@ -62,6 +62,8 @@ export interface BestsellerRun {
   snapshots: number;
   /** retratos gravados só com preço (modo reduzido, ofertas bloqueadas) */
   priceSnapshots: number;
+  /** produtos lidos em modo reduzido sem nenhum preço (sem oferta vencedora ou formato inesperado) */
+  noPrice: number;
   errors: string[];
   /** definido quando o passo de ofertas foi interrompido por bloqueio de permissão (403 PolicyAgent) */
   offersBlocked?: string;
@@ -98,7 +100,7 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
   const db = getDb();
   const log = opts.log ?? (() => {});
   const day = todayBrt();
-  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, priceSnapshots: 0, errors: [] };
+  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, priceSnapshots: 0, noPrice: 0, errors: [] };
 
   // no dry-run as categorias vêm da lista fixa de raízes, sem tocar no banco
   let cats = opts.dryRun
@@ -186,7 +188,10 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
       const savePrices = async () => {
         prod ??= await getCatalogProduct(id);
         const snap = priceOnlySnapshot(id, day, prod);
-        if (!snap) return;
+        if (!snap) {
+          run.noPrice++;
+          return;
+        }
         if (!opts.dryRun)
           await db
             .insert(mlOfferSnapshots)

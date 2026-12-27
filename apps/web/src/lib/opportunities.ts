@@ -79,10 +79,10 @@ export async function latestRankDay(): Promise<string | null> {
  * Todas as oportunidades do último dia coletado, já com score. A agregação (posição do dia,
  * histórico de 14 dias, último retrato da concorrência) é feita no banco: uma linha por produto.
  */
-export async function loadOpportunities(): Promise<{ day: string | null; items: Opportunity[]; offersAvailable: boolean }> {
+export async function loadOpportunities(): Promise<{ day: string | null; items: Opportunity[]; offersAvailable: boolean; pricesAvailable: boolean }> {
   const db = getDb();
   const day = await latestRankDay();
-  if (!day) return { day: null, items: [], offersAvailable: false };
+  if (!day) return { day: null, items: [], offersAvailable: false, pricesAvailable: false };
   const [rows, settings] = await Promise.all([
     db.execute<Row>(sql`
       with today as (
@@ -203,7 +203,7 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
   }));
   // true = há contagem de anúncios (modo completo); só preços não conta
   const offersAvailable = items.some((i) => i.listings != null);
-  return { day, items, offersAvailable };
+  return { day, items, offersAvailable, pricesAvailable: items.some((i) => i.hasOffers) };
 }
 
 /** Mapa categoria -> categoria raiz (para filtrar por categoria de 1º nível). */

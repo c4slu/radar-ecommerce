@@ -9,6 +9,10 @@ on:
         description: "Sincronizar a árvore de categorias"
         type: boolean
         default: false
+      probe:
+        description: "Diagnóstico: lê 5 produtos e imprime o formato cru, sem gravar"
+        type: boolean
+        default: false
 concurrency:
   group: collect-ml # mesmo grupo do collect-ml: o refresh token do ML é de uso único
   cancel-in-progress: false
@@ -26,9 +30,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - name: Diagnóstico (5 produtos)
+        if: inputs.probe
+        run: npm run collect:opportunities -- --probe
       - name: Sincronizar categorias
-        if: github.event.schedule == '0 7 * * 1' || inputs.sync
+        if: (github.event.schedule == '0 7 * * 1' || inputs.sync) && !inputs.probe
         run: npm run collect:opportunities -- --sync
       - name: Coletar mais vendidos e concorrência
-        if: github.event.schedule != '0 7 * * 1'
+        if: github.event.schedule != '0 7 * * 1' && !inputs.probe
         run: npm run collect:opportunities

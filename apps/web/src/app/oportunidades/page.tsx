@@ -25,8 +25,8 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     throw err;
   };
   let setupNeeded = false;
-  const [{ day, items, offersAvailable }, tree, settings, lastRun] = await Promise.all([
-    loadOpportunities().catch((e) => (missingTables(e), (setupNeeded = true), { day: null, items: [], offersAvailable: false })),
+  const [{ day, items, offersAvailable, pricesAvailable }, tree, settings, lastRun] = await Promise.all([
+    loadOpportunities().catch((e) => (missingTables(e), (setupNeeded = true), { day: null, items: [], offersAvailable: false, pricesAvailable: false })),
     categoryTree().catch((e) => (missingTables(e), { cats: [], byId: new Map(), rootOf: (id: string) => id })),
     getSettings(),
     getDb()
@@ -95,11 +95,21 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         <>
           {!offersAvailable && (
             <div className="card bg-[rgba(255,159,10,0.16)] text-sm">
-              <p className="font-medium">Modo só preços: o Mercado Livre não libera a contagem de anúncios e vendedores.</p>
-              <p className="mt-1 text-zinc-500">
-                {INDICATORS.gap.name} e {INDICATORS.niche.name} são calculados com o preço do vencedor, a faixa de preço e a variação na semana. O {INDICATORS.momentum.name} segue completo.
-                Se o ML liberar as ofertas, a coleta volta sozinha ao modo completo.
-              </p>
+              {pricesAvailable ? (
+                <>
+                  <p className="font-medium">Modo só preços: o Mercado Livre não libera a contagem de anúncios e vendedores.</p>
+                  <p className="mt-1 text-zinc-500">
+                    {INDICATORS.gap.name} e {INDICATORS.niche.name} usam o preço do vencedor e a variação na semana. O {INDICATORS.momentum.name} segue completo.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-medium">Modo só ranking: o Mercado Livre não libera preços nem anúncios para este app.</p>
+                  <p className="mt-1 text-zinc-500">
+                    A nota usa só o {INDICATORS.momentum.name} (posição e movimento no ranking de mais vendidos). {INDICATORS.gap.name} e {INDICATORS.niche.name} voltam se o ML liberar os dados.
+                  </p>
+                </>
+              )}
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

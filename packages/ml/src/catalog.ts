@@ -157,6 +157,11 @@ function amount(v: unknown): number | null {
   return null;
 }
 
+/** Resposta crua de GET /products/{id} (diagnóstico: ver o formato real dos campos de preço). */
+export async function getCatalogProductRaw(id: string): Promise<Record<string, unknown>> {
+  return get<Record<string, unknown>>(`/products/${id}`);
+}
+
 export async function getCatalogProduct(id: string): Promise<CatalogProduct> {
   const p = await get<{
     id: string;

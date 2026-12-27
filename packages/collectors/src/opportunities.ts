@@ -27,7 +27,7 @@ await runJob(sync ? "sync-ml-categories" : "collect-opportunities", async () => 
   const started = Date.now();
   const r = await collectBestsellers({ limitCategories: limit, dryRun: isDryRun, log: (m) => console.log(`[oportunidades] ${m}`) });
   console.log(
-    `[oportunidades] ${r.categories} categorias, ${r.ranks} posições, ${r.snapshots} produtos (${r.newProducts} novos) em ${Math.round((Date.now() - started) / 1000)}s`,
+    `[oportunidades] ${r.categories} categorias, ${r.ranks} posições, ${r.snapshots} produtos com ofertas, ${r.priceSnapshots} só com preços (${r.newProducts} novos) em ${Math.round((Date.now() - started) / 1000)}s`,
   );
   if (!isDryRun) {
     // termos em alta do ML (aparecem na página de oportunidades); falha aqui não derruba a coleta
@@ -39,13 +39,14 @@ await runJob(sync ? "sync-ml-categories" : "collect-opportunities", async () => 
   }
   if (r.sample) console.table(r.sample.map((s) => ({ produto: s.name.slice(0, 60), anuncios: s.listings, menor_preco: s.priceMin })));
   if (r.offersBlocked) {
-    // ranking e produtos foram gravados (dado válido), mas sem concorrência: workflow vermelho, rápido e com causa clara
-    throw new PartialJobError(`Ranking gravado (${r.ranks} posições), mas sem dados de concorrência. ${r.offersBlocked}`, r.ranks);
+    // ofertas bloqueadas pelo ML: a coleta segue em modo reduzido (só preços); só é falha se nem preço veio
+    console.warn(`[oportunidades] ${r.offersBlocked}`);
+    if (!r.priceSnapshots) throw new PartialJobError(`Ranking gravado (${r.ranks} posições), mas sem preços nem ofertas. ${r.offersBlocked}`, r.ranks);
   }
   if (r.errors.length) {
     console.warn(`[oportunidades] ${r.errors.length} falhas, ex.: ${r.errors.slice(0, 3).join(" | ")}`);
     // falhas pontuais não derrubam a coleta; só se a maioria falhou
-    if (r.errors.length > r.snapshots) throw new Error(`Muitas falhas: ${r.errors.slice(0, 5).join("\n")}`);
+    if (r.errors.length > r.snapshots + r.priceSnapshots) throw new Error(`Muitas falhas: ${r.errors.slice(0, 5).join("\n")}`);
   }
-  return r.snapshots;
+  return r.snapshots + r.priceSnapshots;
 });

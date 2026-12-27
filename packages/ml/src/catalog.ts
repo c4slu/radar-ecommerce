@@ -139,6 +139,22 @@ export interface CatalogProduct {
   /** atributos BRAND e MODEL do catálogo (o ML não informa GTIN para a aplicação) */
   brand: string | null;
   model: string | null;
+  /** preço da oferta vencedora (buy box) e faixa de preço do produto; null se o produto não tem oferta ativa */
+  winnerPrice: number | null;
+  winnerFull: boolean;
+  winnerOfficial: boolean;
+  priceMin: number | null;
+  priceMax: number | null;
+}
+
+/** O ML manda valores ora como número, ora como { amount } ou { price }. */
+function amount(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return amount(o.amount ?? o.price ?? o.value);
+  }
+  return null;
 }
 
 export async function getCatalogProduct(id: string): Promise<CatalogProduct> {
@@ -150,7 +166,17 @@ export async function getCatalogProduct(id: string): Promise<CatalogProduct> {
     date_created?: string;
     pictures?: { url?: string; secure_url?: string }[];
     attributes?: { id: string; value_name?: string | null }[];
+    buy_box_winner?: {
+      price?: unknown;
+      official_store_id?: number | null;
+      shipping?: { logistic_type?: string };
+    } | null;
+    buy_box_winner_price_range?: { min?: unknown; max?: unknown } | null;
   }>(`/products/${id}`);
+  const win = p.buy_box_winner ?? null;
+  const winnerPrice = amount(win?.price);
+  const priceMin = amount(p.buy_box_winner_price_range?.min) ?? winnerPrice;
+  const priceMax = amount(p.buy_box_winner_price_range?.max) ?? winnerPrice;
   const attr = (k: string) => p.attributes?.find((a) => a.id === k)?.value_name ?? null;
   const pic = p.pictures?.[0];
   return {
@@ -162,6 +188,11 @@ export async function getCatalogProduct(id: string): Promise<CatalogProduct> {
     createdAt: p.date_created ? new Date(p.date_created) : null,
     brand: attr("BRAND"),
     model: attr("MODEL"),
+    winnerPrice,
+    winnerFull: win?.shipping?.logistic_type === "fulfillment",
+    winnerOfficial: win?.official_store_id != null,
+    priceMin,
+    priceMax,
   };
 }
 

@@ -94,11 +94,11 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       ) : (
         <>
           {!offersAvailable && (
-            <div className="card border-amber-300 text-sm dark:border-amber-700">
-              <p className="font-medium">Nota incompleta: o Mercado Livre não liberou os dados de ofertas.</p>
+            <div className="card bg-[rgba(255,159,10,0.16)] text-sm">
+              <p className="font-medium">Modo só preços: o Mercado Livre não libera a contagem de anúncios e vendedores.</p>
               <p className="mt-1 text-zinc-500">
-                {INDICATORS.gap.name} e {INDICATORS.niche.name} dependem dos anúncios de cada produto. Enquanto isso a nota usa só o {INDICATORS.momentum.name}. Veja a permissão da
-                aplicação no DevCenter do ML.
+                {INDICATORS.gap.name} e {INDICATORS.niche.name} são calculados com o preço do vencedor, a faixa de preço e a variação na semana. O {INDICATORS.momentum.name} segue completo.
+                Se o ML liberar as ofertas, a coleta volta sozinha ao modo completo.
               </p>
             </div>
           )}

@@ -3,7 +3,7 @@ import { getDb, mlBestsellerRanks, mlCatalogProducts, mlCategories, mlOfferSnaps
 import { median } from "@radar/core";
 import { MlError } from "./auth";
 import { isPolicyAgentBlock } from "./api";
-import { getCatalogProduct, getCategory, getHighlights, getProductOffers, mapLimit, ROOT_CATEGORIES, type ProductOffers } from "./catalog";
+import { getCatalogProduct, getCategory, getHighlights, getProductOffers, mapLimit, ROOT_CATEGORIES, type CatalogProduct, type ProductOffers } from "./catalog";
 
 export const todayBrt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
@@ -50,11 +50,9 @@ export async function syncCategoryTree(): Promise<number> {
 export const OFFERS_BLOCK_THRESHOLD = 5;
 
 export const OFFERS_BLOCK_MESSAGE =
-  "O Mercado Livre bloqueou GET /products/{id}/items (403 PolicyAgent) para a aplicação: sem a permissão funcional desse recurso " +
-  "não há dados de concorrência (anúncios e preços). O ranking de mais vendidos e os produtos de catálogo foram gravados normalmente. " +
-  "Como resolver: no DevCenter (developers.mercadolivre.com.br > Minhas aplicações > sua aplicação > Permissões funcionais) " +
-  "habilite a permissão que cobre o catálogo/produtos, salve, reconecte o Mercado Livre em Configurações e rode a coleta de novo. " +
-  "Referência: https://developers.mercadolivre.com.br/permissoes-funcionais";
+  "O Mercado Livre bloqueia GET /products/{id}/items (403 PolicyAgent) para a aplicação: não há contagem de anúncios nem de vendedores. " +
+  "A coleta segue em modo reduzido: usa GET /products/{id} (preço do vencedor e faixa de preço), então Brecha e Nicho são calculados só com preços. " +
+  "Se o ML liberar o recurso (DevCenter > Permissões funcionais), a coleta volta sozinha ao modo completo.";
 
 export interface BestsellerRun {
   categories: number;
@@ -62,11 +60,34 @@ export interface BestsellerRun {
   products: number;
   newProducts: number;
   snapshots: number;
+  /** retratos gravados só com preço (modo reduzido, ofertas bloqueadas) */
+  priceSnapshots: number;
   errors: string[];
   /** definido quando o passo de ofertas foi interrompido por bloqueio de permissão (403 PolicyAgent) */
   offersBlocked?: string;
   /** só no dry-run: amostra do que seria gravado */
   sample?: { id: string; name: string; listings: number; priceMin: number | null }[];
+}
+
+/** Retrato só de preços (modo reduzido): listings/sellers 0 e `offers` como objeto marcam "sem contagem". */
+export function priceOnlySnapshot(id: string, day: string, p: CatalogProduct) {
+  if (p.winnerPrice == null && p.priceMin == null) return null;
+  const min = p.priceMin ?? p.winnerPrice;
+  const max = p.priceMax ?? p.winnerPrice;
+  return {
+    productId: id,
+    day,
+    listingsCount: 0,
+    sellersCount: 0,
+    priceMin: min,
+    priceMedian: p.winnerPrice ?? (min != null && max != null ? (min + max) / 2 : null),
+    priceMax: max,
+    fullCount: 0,
+    officialCount: 0,
+    freeShippingShare: null,
+    premiumShare: null,
+    offers: { basic: true, winner: { p: p.winnerPrice, f: p.winnerFull, o: p.winnerOfficial } },
+  };
 }
 
 /**
@@ -77,7 +98,7 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
   const db = getDb();
   const log = opts.log ?? (() => {});
   const day = todayBrt();
-  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, errors: [] };
+  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, priceSnapshots: 0, errors: [] };
 
   // no dry-run as categorias vêm da lista fixa de raízes, sem tocar no banco
   let cats = opts.dryRun
@@ -135,10 +156,14 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
   let policyStreak = 0; // 403 PolicyAgent seguidos nas ofertas (circuit breaker)
   await mapLimit(ids, 4, async (id) => {
     try {
+      let prod: CatalogProduct | null = null;
+      // detalhe do produto: sempre que o produto é novo, e todo dia em modo reduzido (é de onde vêm os preços)
+      const needProduct = !known.has(id) || !!run.offersBlocked;
+      if (needProduct) prod = await getCatalogProduct(id);
       if (!known.has(id)) {
-        const p = await getCatalogProduct(id);
+        const p = prod!;
         run.newProducts++;
-        if (opts.dryRun && sample.length < 15) sample.push({ id, name: p.name, listings: -1, priceMin: null });
+        if (opts.dryRun && sample.length < 15) sample.push({ id, name: p.name, listings: -1, priceMin: p.priceMin });
         if (!opts.dryRun)
           await db
             .insert(mlCatalogProducts)
@@ -157,8 +182,37 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
       } else if (!opts.dryRun) {
         await db.update(mlCatalogProducts).set({ lastSeen: day }).where(eq(mlCatalogProducts.id, id));
       }
+      /** modo reduzido: grava o retrato só com preços */
+      const savePrices = async () => {
+        prod ??= await getCatalogProduct(id);
+        const snap = priceOnlySnapshot(id, day, prod);
+        if (!snap) return;
+        if (!opts.dryRun)
+          await db
+            .insert(mlOfferSnapshots)
+            .values(snap)
+            .onConflictDoUpdate({
+              target: [mlOfferSnapshots.productId, mlOfferSnapshots.day],
+              set: {
+                listingsCount: sql`excluded.listings_count`,
+                sellersCount: sql`excluded.sellers_count`,
+                priceMin: sql`excluded.price_min`,
+                priceMedian: sql`excluded.price_median`,
+                priceMax: sql`excluded.price_max`,
+                fullCount: sql`excluded.full_count`,
+                officialCount: sql`excluded.official_count`,
+                freeShippingShare: sql`excluded.free_shipping_share`,
+                premiumShare: sql`excluded.premium_share`,
+                offers: sql`excluded.offers`,
+              },
+            });
+        run.priceSnapshots++;
+      };
       // circuit breaker: com o recurso bloqueado, não adianta insistir produto a produto
-      if (run.offersBlocked) return;
+      if (run.offersBlocked) {
+        await savePrices();
+        return;
+      }
       let po: ProductOffers;
       try {
         po = await getProductOffers(id);
@@ -170,9 +224,10 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
             run.errors.push(`produto ${id}: ${err.message}`);
             if (++policyStreak >= OFFERS_BLOCK_THRESHOLD) {
               run.offersBlocked = OFFERS_BLOCK_MESSAGE;
-              log(`${policyStreak} bloqueios seguidos (403 PolicyAgent): interrompendo o passo de ofertas. Os produtos novos ainda serão registrados.`);
+              log(`${policyStreak} bloqueios seguidos (403 PolicyAgent): modo reduzido, só preços de GET /products/{id}.`);
             }
           }
+          await savePrices();
           return;
         }
         throw err;

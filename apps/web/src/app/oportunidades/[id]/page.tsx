@@ -49,7 +49,9 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
   }
   const rankData = [...byDay.values()];
   const latest = snaps.at(-1);
-  const offers = ((latest?.offers ?? []) as StoredOffer[]).slice().sort((a, b) => a.p - b.p);
+  // retrato só de preços guarda um objeto em vez da lista de anúncios
+  const priceOnly = !!latest && !Array.isArray(latest.offers);
+  const offers = (Array.isArray(latest?.offers) ? (latest.offers as StoredOffer[]) : []).slice().sort((a, b) => a.p - b.p);
 
   return (
     <div className="space-y-6">
@@ -97,11 +99,11 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
           )}
           {latest && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <Mini label="Anúncios" value={num(latest.listingsCount)} />
-              <Mini label="Vendedores lidos" value={num(latest.sellersCount)} />
+              <Mini label="Anúncios" value={priceOnly ? "-" : num(latest.listingsCount)} />
+              <Mini label="Vendedores lidos" value={priceOnly ? "-" : num(latest.sellersCount)} />
               <Mini label="Menor preço" value={brl(latest.priceMin)} />
-              <Mini label="Mediana" value={brl(latest.priceMedian)} />
-              <Mini label="Premium" value={pct(latest.premiumShare, 0)} />
+              <Mini label={priceOnly ? "Preço do vencedor" : "Mediana"} value={brl(latest.priceMedian)} />
+              <Mini label="Premium" value={priceOnly ? "-" : pct(latest.premiumShare, 0)} />
             </div>
           )}
           {product.permalink && (
@@ -120,7 +122,7 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
         <div className="card">
           <h2 className="mb-2 font-medium">Concorrência e preço</h2>
           {snaps.length >= 2 ? (
-            <CompetitionChart data={snaps.map((s) => ({ day: s.day, listings: s.listingsCount, median: s.priceMedian }))} />
+            <CompetitionChart data={snaps.map((s) => ({ day: s.day, listings: Array.isArray(s.offers) ? s.listingsCount : null, median: s.priceMedian }))} />
           ) : (
             <EmptyState>O histórico aparece a partir do 2º dia de coleta.</EmptyState>
           )}
@@ -130,7 +132,7 @@ export default async function OpportunityDetail({ params }: { params: Promise<{ 
       <div className="card overflow-x-auto">
         <h2 className="mb-3 font-medium">Anúncios atuais {latest && <span className="text-xs font-normal text-zinc-500">({dateBr(latest.day)})</span>}</h2>
         {offers.length === 0 ? (
-          <EmptyState>Sem anúncios lidos.</EmptyState>
+          <EmptyState>{priceOnly ? "O Mercado Livre não libera a lista de anúncios para este app; só o preço do vencedor e a faixa de preço." : "Sem anúncios lidos."}</EmptyState>
         ) : (
           <table className="table-rows w-full text-sm">
             <thead>

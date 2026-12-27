@@ -42,9 +42,12 @@ export function Indicators({ result, compact }: { result: OpportunityResult; com
   );
 }
 
-/** Aviso quando a nota usa só parte dos indicadores (ofertas bloqueadas pelo ML ou nicho pequeno). */
+/** Aviso quando a nota usa só parte dos dados (sem ofertas, nicho pequeno ou só preços). */
 export function IncompleteNote({ result }: { result: OpportunityResult }) {
   if (result.complete) return null;
   const missing = [!result.gap && INDICATORS.gap.name, !result.niche && INDICATORS.niche.name].filter(Boolean).join(" e ");
-  return <p className="text-xs text-amber-600 dark:text-amber-400">Nota parcial: sem dados para {missing}; os pesos dos demais foram reajustados.</p>;
+  const text = missing
+    ? `Nota parcial: sem dados para ${missing}; os pesos dos demais foram reajustados.`
+    : `${INDICATORS.gap.name} e ${INDICATORS.niche.name} usam só preços: o ML não libera a contagem de anúncios e vendedores.`;
+  return <p className="text-xs text-amber-600 dark:text-amber-400">{text}</p>;
 }

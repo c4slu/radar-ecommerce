@@ -54,6 +54,9 @@ type Row = {
   offers_read: number | null;
   top_seller: number | null;
   week_listings: number | null;
+  week_basic: boolean | null;
+  /** retrato só com preços (ofertas bloqueadas pelo ML): sem contagem de anúncios e vendedores */
+  basic: boolean | null;
   week_price_median: string | null;
   entered_later: boolean | null;
   name: string;
@@ -110,7 +113,7 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
         order by product_id, day desc
       ),
       week as (
-        select distinct on (product_id) product_id, listings_count, price_median
+        select distinct on (product_id) product_id, listings_count, price_median, (jsonb_typeof(offers) = 'object') as basic
         from ml_offer_snapshots
         where day <= ${day}::date - 7 and product_id in (select product_id from today)
         order by product_id, day desc
@@ -118,7 +121,8 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
       select t.product_id, t.pos, t.cats, t.cat, h.h, h.days,
              s.listings_count, s.sellers_count, s.price_min, s.price_median, s.price_max,
              s.full_count, s.official_count, coalesce(jsonb_array_length(s.offers), 0) as offers_read,
-             w.listings_count as week_listings, w.price_median as week_price_median,
+             w.listings_count as week_listings, w.basic as week_basic, w.price_median as week_price_median,
+             (jsonb_typeof(s.offers) = 'object') as basic,
              (select count(*)::int from jsonb_array_elements(s.offers) o where o->>'s' = (
                 select o2->>'s' from jsonb_array_elements(s.offers) o2 group by o2->>'s' order by count(*) desc limit 1
              )) as top_seller,
@@ -140,13 +144,14 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
 
   const scoreItems: ScoreItem[] = [];
   const base = rows.map((r) => {
-    const read = r.offers_read || 0;
+    const read = r.basic ? 0 : r.offers_read || 0;
     const positions = (r.h ?? []).map((x) => ({ day: x.d, position: x.p }));
     const hasOffers = r.listings_count != null;
+    const counts = hasOffers && !r.basic; // contagens de anúncios e vendedores existem
     const offers: OfferData | null = hasOffers
       ? {
-          listings: r.listings_count!,
-          listingsWeekAgo: r.week_listings,
+          listings: counts ? r.listings_count! : null,
+          listingsWeekAgo: counts && !r.week_basic ? r.week_listings : null,
           fullShare: read ? (r.full_count ?? 0) / read : 0,
           officialShare: read ? (r.official_count ?? 0) / read : 0,
           priceMin: num(r.price_min),
@@ -185,8 +190,8 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
     categoryIds: r.cats,
     position: r.pos,
     positions,
-    listings: r.listings_count,
-    sellers: r.sellers_count,
+    listings: offers?.listings ?? null,
+    sellers: offers?.listings != null ? r.sellers_count : null,
     hasOffers,
     priceMin: offers?.priceMin ?? null,
     priceMedian: offers?.priceMedian ?? null,
@@ -196,7 +201,8 @@ export async function loadOpportunities(): Promise<{ day: string | null; items: 
     catalogAgeDays: r.catalog_age_days,
     result: results.get(r.product_id)!,
   }));
-  const offersAvailable = items.some((i) => i.hasOffers);
+  // true = há contagem de anúncios (modo completo); só preços não conta
+  const offersAvailable = items.some((i) => i.listings != null);
   return { day, items, offersAvailable };
 }
 

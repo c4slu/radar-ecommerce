@@ -28,6 +28,11 @@ export async function mlGet<T>(path: string, attempt = 0): Promise<T> {
   throw new MlError(`ML ${res.status} em ${path}: ${JSON.stringify(body)?.slice(0, 300)}`, res.status, body);
 }
 
+/** 403 com `blocked_by: "PolicyAgent"`: a aplicação não tem a permissão funcional do recurso. */
+export function isPolicyAgentBlock(err: unknown): err is MlError {
+  return err instanceof MlError && err.status === 403 && (err.body as { blocked_by?: string } | null)?.blocked_by === "PolicyAgent";
+}
+
 /** Palavras mais buscadas no ML (geral ou por categoria), em ordem de popularidade. */
 export async function getTrends(categoryId?: string): Promise<{ keyword: string; url: string }[]> {
   return mlGet(`/trends/${SITE}${categoryId ? `/${categoryId}` : ""}`);

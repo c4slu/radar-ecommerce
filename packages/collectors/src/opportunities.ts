@@ -6,7 +6,7 @@
  *   npm run collect:opportunities -- --dry-run    lê do ML e mostra, sem gravar nada
  */
 import { collectBestsellers, collectTrends, getConnection, syncCategoryTree } from "@radar/ml";
-import { isDryRun, runJob } from "./lib/job";
+import { isDryRun, PartialJobError, runJob } from "./lib/job";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -38,6 +38,10 @@ await runJob(sync ? "sync-ml-categories" : "collect-opportunities", async () => 
     }
   }
   if (r.sample) console.table(r.sample.map((s) => ({ produto: s.name.slice(0, 60), anuncios: s.listings, menor_preco: s.priceMin })));
+  if (r.offersBlocked) {
+    // ranking e produtos foram gravados (dado válido), mas sem concorrência: workflow vermelho, rápido e com causa clara
+    throw new PartialJobError(`Ranking gravado (${r.ranks} posições), mas sem dados de concorrência. ${r.offersBlocked}`, r.ranks);
+  }
   if (r.errors.length) {
     console.warn(`[oportunidades] ${r.errors.length} falhas, ex.: ${r.errors.slice(0, 3).join(" | ")}`);
     // falhas pontuais não derrubam a coleta; só se a maioria falhou

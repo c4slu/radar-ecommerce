@@ -3,8 +3,10 @@ import { MlError } from "./auth";
 
 /**
  * Endpoints do catálogo do ML liberados para a aplicação (testados em 11/2026):
- * highlights (mais vendidos), produtos de catálogo, vendedores do produto, tarifas e categorias.
+ * highlights (mais vendidos), produtos de catálogo, tarifas e categorias.
  * Item individual, visitas e a busca geral continuam bloqueados (403).
+ * Em 27/12/2026 `/products/{id}/items` (getProductOffers) passou a responder 403 PolicyAgent:
+ * a coleta detecta isso e interrompe o passo de ofertas (ver collectBestsellers).
  */
 
 // ---------- Limite de ritmo ----------

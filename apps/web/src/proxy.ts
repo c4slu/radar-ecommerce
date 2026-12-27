@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "./lib/origin";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+// /api/ml/notifications: o Mercado Livre chama sem sessão (webhook de notificações)
+const PUBLIC_PATHS = ["/login", "/auth", "/api/ml/notifications"];
 
 /** Renova a sessão do Supabase e bloqueia tudo que não seja o e-mail autorizado. */
 export async function proxy(request: NextRequest) {

@@ -16,13 +16,13 @@ export function PageHeader({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         {Icon && (
-          <span className="mt-0.5 hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 sm:grid dark:bg-brand-500/15 dark:text-brand-400">
+          <span className="mt-0.5 hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--lime)] sm:grid">
             <Icon className="h-5 w-5" aria-hidden />
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
-          {subtitle && <p className="muted mt-1 text-sm">{subtitle}</p>}
+          <h1 className="text-[clamp(28px,4vw,40px)] font-bold tracking-tight text-balance">{title}</h1>
+          {subtitle && <p className="muted mt-1.5 text-[15px]">{subtitle}</p>}
         </div>
       </div>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
@@ -81,16 +81,16 @@ export function TextArea({ label, name, ...props }: { label: string; name: strin
 }
 
 const BADGE_TONES = {
-  zinc: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
-  green: "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
-  amber: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
-  red: "bg-red-50 text-red-800 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30",
-  blue: "bg-sky-50 text-sky-800 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
+  zinc: "bg-[var(--surface-3)] text-[var(--fg-muted)]",
+  green: "bg-[var(--lime-bg)] text-[var(--lime)]",
+  amber: "bg-[rgba(255,159,10,0.16)] text-[var(--orange)]",
+  red: "bg-[var(--red-bg)] text-[var(--red)]",
+  blue: "bg-[rgba(100,210,255,0.14)] text-[#64d2ff]",
 } as const;
 
 export function Badge({ children, tone = "zinc" }: { children: React.ReactNode; tone?: keyof typeof BADGE_TONES }) {
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_TONES[tone]}`}>
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE_TONES[tone]}`}>
       {children}
     </span>
   );
@@ -134,11 +134,11 @@ export function StatCard({
   href?: string;
 }) {
   const tones = {
-    brand: "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400",
-    blue: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-    amber: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-    red: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300",
-    slate: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    brand: "bg-[var(--lime-bg)] text-[var(--lime)]",
+    blue: "bg-[rgba(100,210,255,0.14)] text-[#64d2ff]",
+    amber: "bg-[rgba(255,159,10,0.16)] text-[var(--orange)]",
+    red: "bg-[var(--red-bg)] text-[var(--red)]",
+    slate: "bg-[var(--surface-3)] text-[var(--fg-muted)]",
   };
   const body = (
     <>
@@ -150,7 +150,7 @@ export function StatCard({
           </span>
         )}
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-2 text-[28px] font-semibold tracking-[-0.03em] tabular-nums">{value}</div>
       {hint && <div className="muted mt-1 text-xs">{hint}</div>}
     </>
   );
@@ -177,7 +177,7 @@ export function CardTitle({ children, action, subtitle }: { children: React.Reac
 }
 
 export function Th({ children, right }: { children?: React.ReactNode; right?: boolean }) {
-  return <th className={`muted px-3 py-2.5 text-xs font-medium uppercase tracking-wide ${right ? "text-right" : "text-left"}`}>{children}</th>;
+  return <th className={`muted px-3 py-2.5 text-[13px] font-medium ${right ? "text-right" : "text-left"}`}>{children}</th>;
 }
 
 export function Td({ children, right, className }: { children?: React.ReactNode; right?: boolean; className?: string }) {

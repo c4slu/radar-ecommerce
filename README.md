@@ -1,18 +1,17 @@
 # Radar
 
-App pessoal para apoiar um e-commerce com estoque próprio (Mercado Livre, Shopee, TikTok Shop):
-fornecedores, cotações, estoque, monitoramento de preços/tendências e **score de risco** por produto.
-
-Plano completo: veja o arquivo de plano aprovado. Status: **Fase 1 (cadastros) concluída**: fornecedores, produtos, cotações, estoque e configurações.
+App pessoal para achar **oportunidades de revenda** no Mercado Livre: ranking de mais vendidos por categoria,
+concorrência por produto de catálogo, score de oportunidade e uma calculadora simples de lucro e margem.
 
 ## Estrutura
 
 ```
-apps/web/              Next.js 16 (dashboard, login, calculadora de risco)
-packages/core/         margem, tarifas e score de risco (funções puras + testes)
+apps/web/              Next.js 16 (login, oportunidades, calculadora, configurações)
+packages/core/         score de oportunidade, calculadora de lucro e utilitários (funções puras + testes)
 packages/db/           schema Drizzle + SQL pós-migração (RLS, pg_cron, seeds)
-packages/collectors/   jobs de coleta (rodam no GitHub Actions)
-.github/workflows/     ci + crons
+packages/ml/           cliente da API do Mercado Livre (OAuth, catálogo, mais vendidos)
+packages/collectors/   job de coleta das oportunidades (roda no GitHub Actions)
+.github/workflows/     ci + collect-opportunities
 ```
 
 ## Rodar localmente (sem banco)
@@ -62,7 +61,7 @@ Se o selo da barra lateral mostrar **LOCAL • banco de produção**, falta o `.
    - Authentication > URL Configuration: adicione `http://localhost:3000/auth/callback` (e a URL da Vercel depois).
    - Faça o primeiro login e então desative novos cadastros em Authentication > Sign In / Providers.
 2. **GitHub**: crie um repositório **privado**, faça push e adicione o secret `DATABASE_URL`
-   (Settings > Secrets and variables > Actions). Rode o workflow `collect-fx` manualmente para testar.
+   (Settings > Secrets and variables > Actions). Para a coleta do ML, adicione também `ML_CLIENT_ID` e `ML_CLIENT_SECRET` e rode o workflow `collect-opportunities` manualmente para testar.
 3. **Vercel** (Hobby): importe o repositório, Root Directory = `apps/web`, e cadastre as mesmas variáveis do `.env`.
 
 ## Comandos
@@ -70,21 +69,17 @@ Se o selo da barra lateral mostrar **LOCAL • banco de produção**, falta o `.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | app em http://localhost:3000 |
-| `npm test` | testes do score/margem |
+| `npm test` | testes do score e da calculadora |
 | `npm run typecheck` | checagem de tipos de todos os pacotes |
 | `npm run db:generate` / `db:migrate` | gera / aplica migrations |
-| `npm run collect:fx -- --dry-run` | testa a coleta de câmbio sem gravar |
 | `npm run db:setup` | cria/atualiza tabelas, funções e seeds no banco do .env.local (ou .env) |
 | `npm run dev:https` | app em https://localhost:3000 (necessário para conectar o ML localmente) |
 | `npm run collect:opportunities` | mais vendidos + concorrência no catálogo do ML (`--sync`, `--limit N`, `--dry-run`) |
 
-## Próximas fases
+## Notas
 
-1. ~~Cadastros: fornecedores (CNPJ via BrasilAPI), produtos, cotações, estoque, tarifas.~~ (feito)
-2. Mercado Livre: OAuth, coletor, snapshots, gráficos, tela de pesquisa.
-3. Score diário + alertas no Telegram.
-4. Shopee (API de afiliados), Google Trends, câmbio no custo de importação.
-5. TikTok Creative Center + IA opcional.
-
-> As tarifas cadastradas nos seeds e na calculadora são **exemplos**. Confira os valores atuais na central de
-> vendedor de cada marketplace.
+- A calculadora usa tarifas de **referência** (ML Clássico 11,5% e Premium 16,5%). Confira os valores atuais na central de
+  vendedor e ajuste os campos.
+- No app do Mercado Livre (DevCenter) a "URL de retorno de chamada de notificação" é `https://SEU-DOMINIO/api/ml/notifications`
+  (responde 200; o Radar não usa as notificações). A busca de catálogo exige a permissão funcional correspondente.
+- Os dados de funcionalidades removidas (fornecedores, produtos, estoque, Shopee) continuam nas tabelas do banco; só o código saiu.

@@ -1,6 +1,5 @@
 export * from "./auth";
 export * from "./api";
-export * from "./stats";
-export * from "./collect";
+export * from "./trends";
 export * from "./catalog";
 export * from "./opportunities";

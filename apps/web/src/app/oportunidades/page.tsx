@@ -3,12 +3,10 @@ import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { parseLocaleNumber } from "@radar/core";
 import { getDb, jobRuns, trendSignals } from "@radar/db";
-import { SubmitButton } from "@/components/action-form";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { getSettings } from "@/lib/data";
 import { brl, dateBr, num, pct } from "@/lib/format";
 import { applyFilters, categoryTree, loadOpportunities, type Opportunity, type OpportunityFilters } from "@/lib/opportunities";
-import { trackOpportunity } from "./actions";
 import { Sparkline } from "./sparkline";
 
 export const dynamic = "force-dynamic";
@@ -269,12 +267,9 @@ function OpportunityCard({ o }: { o: Opportunity }) {
       </div>
 
       <div className="above-link mt-auto flex items-center gap-2 border-t border-[var(--border)] pt-3">
-        <Link href={`/calculadora?produto=${o.id}`} className="btn">
+        <Link href={`/calculadora${o.priceMedian ?? o.priceMin ? `?preco=${o.priceMedian ?? o.priceMin}` : ""}`} className="btn">
           Calcular
         </Link>
-        <form action={trackOpportunity.bind(null, o.id)}>
-          <SubmitButton label="Acompanhar" variant="secondary" />
-        </form>
         {o.permalink && (
           <a href={o.permalink} target="_blank" rel="noreferrer" className="btn-ghost ml-auto px-2 text-xs">
             Ver no ML

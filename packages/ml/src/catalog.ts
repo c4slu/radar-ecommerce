@@ -214,35 +214,3 @@ export async function getProductOffers(id: string, max = 50): Promise<ProductOff
     throw err;
   }
 }
-
-// ---------- Tarifas ----------
-
-export interface ListingFee {
-  listingTypeId: string;
-  name: string;
-  percentageFee: number;
-  fixedFee: number;
-  /** tarifa total em R$ para o preço consultado */
-  amount: number;
-}
-
-/** Tarifa oficial de venda (Clássico = gold_special, Premium = gold_pro) para um preço e categoria. */
-export async function getListingFees(price: number, categoryId: string): Promise<ListingFee[]> {
-  const r = await get<
-    {
-      listing_type_id: string;
-      listing_type_name: string;
-      sale_fee_amount: number;
-      sale_fee_details?: { fixed_fee?: number; percentage_fee?: number };
-    }[]
-  >(`/sites/${SITE}/listing_prices?price=${price.toFixed(2)}&category_id=${categoryId}`);
-  return r
-    .filter((x) => x.listing_type_id === "gold_special" || x.listing_type_id === "gold_pro")
-    .map((x) => ({
-      listingTypeId: x.listing_type_id,
-      name: x.listing_type_name,
-      percentageFee: x.sale_fee_details?.percentage_fee ?? 0,
-      fixedFee: x.sale_fee_details?.fixed_fee ?? 0,
-      amount: x.sale_fee_amount,
-    }));
-}

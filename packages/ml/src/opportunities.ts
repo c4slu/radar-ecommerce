@@ -51,8 +51,11 @@ export const OFFERS_BLOCK_THRESHOLD = 5;
 
 export const OFFERS_BLOCK_MESSAGE =
   "O Mercado Livre bloqueia GET /products/{id}/items (403 PolicyAgent) para a aplicação: não há contagem de anúncios nem de vendedores. " +
-  "A coleta segue em modo reduzido: usa GET /products/{id} (preço do vencedor e faixa de preço), então Brecha e Nicho são calculados só com preços. " +
-  "Se o ML liberar o recurso (DevCenter > Permissões funcionais), a coleta volta sozinha ao modo completo.";
+  "A coleta segue sem ela: tenta o preço do vencedor em GET /products/{id} e, se ele vier vazio, grava só o ranking (nota = Embalo). " +
+  "Se o ML liberar o recurso, a coleta volta sozinha ao modo completo.";
+
+/** Modo reduzido: depois de N produtos sem nenhum preço, para de buscar o detalhe só por preço (o ML devolve buy_box_winner nulo quando não há competição de catálogo). */
+export const PRICE_PROBE_LIMIT = 60;
 
 export interface BestsellerRun {
   categories: number;
@@ -64,6 +67,8 @@ export interface BestsellerRun {
   priceSnapshots: number;
   /** produtos lidos em modo reduzido sem nenhum preço (sem oferta vencedora ou formato inesperado) */
   noPrice: number;
+  /** o preço do vencedor não veio em nenhum dos primeiros produtos: a coleta deixou de buscá-lo */
+  pricesUnavailable: boolean;
   errors: string[];
   /** definido quando o passo de ofertas foi interrompido por bloqueio de permissão (403 PolicyAgent) */
   offersBlocked?: string;
@@ -100,7 +105,7 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
   const db = getDb();
   const log = opts.log ?? (() => {});
   const day = todayBrt();
-  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, priceSnapshots: 0, noPrice: 0, errors: [] };
+  const run: BestsellerRun = { categories: 0, ranks: 0, products: 0, newProducts: 0, snapshots: 0, priceSnapshots: 0, noPrice: 0, pricesUnavailable: false, errors: [] };
 
   // no dry-run as categorias vêm da lista fixa de raízes, sem tocar no banco
   let cats = opts.dryRun
@@ -160,7 +165,7 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
     try {
       let prod: CatalogProduct | null = null;
       // detalhe do produto: sempre que o produto é novo, e todo dia em modo reduzido (é de onde vêm os preços)
-      const needProduct = !known.has(id) || !!run.offersBlocked;
+      const needProduct = !known.has(id) || (!!run.offersBlocked && !run.pricesUnavailable);
       if (needProduct) prod = await getCatalogProduct(id);
       if (!known.has(id)) {
         const p = prod!;
@@ -186,10 +191,15 @@ export async function collectBestsellers(opts: { limitCategories?: number; dryRu
       }
       /** modo reduzido: grava o retrato só com preços */
       const savePrices = async () => {
+        if (run.pricesUnavailable) return;
         prod ??= await getCatalogProduct(id);
         const snap = priceOnlySnapshot(id, day, prod);
         if (!snap) {
           run.noPrice++;
+          if (!run.priceSnapshots && run.noPrice >= PRICE_PROBE_LIMIT && !run.pricesUnavailable) {
+            run.pricesUnavailable = true;
+            log(`${run.noPrice} produtos seguidos sem preço do vencedor: deixando de buscar preços nesta coleta (só ranking).`);
+          }
           return;
         }
         if (!opts.dryRun)

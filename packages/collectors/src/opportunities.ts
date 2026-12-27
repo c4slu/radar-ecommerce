@@ -65,10 +65,13 @@ await runJob(sync ? "sync-ml-categories" : "collect-opportunities", async () => 
   }
   if (r.sample) console.table(r.sample.map((s) => ({ produto: s.name.slice(0, 60), anuncios: s.listings, menor_preco: s.priceMin })));
   if (r.offersBlocked) {
-    // ofertas bloqueadas pelo ML: a coleta segue em modo reduzido (só preços); só é falha se nem preço veio
+    // ofertas bloqueadas pelo ML: o ranking (Embalo) já foi gravado, então a coleta é válida.
+    // Só falha se nem o ranking veio.
     console.warn(`[oportunidades] ${r.offersBlocked}`);
+    if (r.pricesUnavailable) console.warn("[oportunidades] sem preço do vencedor no GET /products/{id}: nota só com o Embalo.");
     if (r.errors.length) console.warn(`[oportunidades] ${r.errors.length} falhas, ex.: ${r.errors.slice(0, 5).join(" | ")}`);
-    if (!r.priceSnapshots) throw new PartialJobError(`Ranking gravado (${r.ranks} posições), mas sem preços nem ofertas. ${r.offersBlocked}`, r.ranks);
+    if (!r.ranks) throw new Error("Nenhuma posição de ranking foi coletada.");
+    return r.ranks;
   }
   if (r.errors.length) {
     console.warn(`[oportunidades] ${r.errors.length} falhas, ex.: ${r.errors.slice(0, 3).join(" | ")}`);

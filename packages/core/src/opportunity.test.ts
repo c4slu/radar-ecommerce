@@ -100,7 +100,7 @@ describe("Brecha", () => {
 
   it("um vendedor dominando derruba a concentração", () => {
     const dominado = computeGap({ ...open, topSellerShare: 0.9 });
-    expect(dominado.parts.concentration).toBeLessThan(computeGap(open).parts.concentration - 40);
+    expect(dominado.parts.concentration!).toBeLessThan(computeGap(open).parts.concentration! - 40);
     expect(dominado.badges.map((b) => b.text)).toContain("Um vendedor domina");
   });
 
@@ -112,7 +112,55 @@ describe("Brecha", () => {
   });
 
   it("concorrência crescendo na semana perde pontos de saturação", () => {
-    expect(computeGap({ ...open, listings: 12, listingsWeekAgo: 6 }).parts.saturation).toBeLessThan(computeGap({ ...open, listings: 12, listingsWeekAgo: 12 }).parts.saturation);
+    expect(computeGap({ ...open, listings: 12, listingsWeekAgo: 6 }).parts.saturation!).toBeLessThan(computeGap({ ...open, listings: 12, listingsWeekAgo: 12 }).parts.saturation!);
+  });
+});
+
+describe("Brecha e Nicho só com preços (ofertas bloqueadas)", () => {
+  const priceOnly: OfferData = {
+    listings: null,
+    fullShare: 0,
+    officialShare: 0,
+    priceMin: 40,
+    priceMedian: 50,
+    priceMax: 60,
+    priceMedianWeekAgo: 50,
+    topSellerShare: null,
+    offersRead: 0,
+  };
+
+  it("Brecha usa só estabilidade e folga de preço, sem inventar concentração nem saturação", () => {
+    const g = computeGap(priceOnly);
+    expect(g.reduced).toBe(true);
+    expect(g.parts.concentration).toBeNull();
+    expect(g.parts.saturation).toBeNull();
+    // estabilidade 90 (preço parado) e folga 90 (mediana 20% acima do menor): (0,25*90 + 0,15*90) / 0,40 = 90
+    expect(g.score).toBe(90);
+    expect(g.badges.map((b) => b.text)).not.toEqual(expect.arrayContaining(["Sem Full"]));
+  });
+
+  it("preço caindo na semana ainda é guerra de preço, mesmo sem contagem de anúncios", () => {
+    const g = computeGap({ ...priceOnly, priceMedian: 40, priceMedianWeekAgo: 50 });
+    expect(g.label).toBe("guerra");
+    expect(g.score).toBeLessThan(computeGap(priceOnly).score);
+  });
+
+  it("Nicho sem contagens usa só aderência de preço e movimento", () => {
+    const m = (over = {}) => ({ listings: null, fullShare: 0, officialShare: 0, ticket: 60, moving: false, ...over });
+    const n = computeNiche(Array.from({ length: 6 }, (_, i) => m({ moving: i < 3 })))!;
+    expect(n.reduced).toBe(true);
+    expect(n.parts.competition).toBeNull();
+    // priceFit 100 e dinamismo 100 (50% se movendo): (0,3*100 + 0,25*100) / 0,55 = 100
+    expect(n.score).toBe(100);
+  });
+
+  it("a nota final fica incompleta (reduced) mas usa os três indicadores com os pesos 20/40/40", () => {
+    const items: ScoreItem[] = Array.from({ length: 6 }, (_, i) => ({ id: `P${i}`, categoryId: "MLB-A", input: input({ offers: priceOnly }) }));
+    const r = scoreOpportunities(items).get("P0")!;
+    expect(r.gap).not.toBeNull();
+    expect(r.niche).not.toBeNull();
+    expect(r.complete).toBe(false);
+    expect(r.score).toBe(Math.round(0.2 * r.momentum.score + 0.4 * r.gap!.score + 0.4 * r.niche!.score));
   });
 });
 

@@ -27,7 +27,7 @@ export function RankChart({ data, series }: { data: Record<string, string | numb
 }
 
 /** Anúncios (eixo da esquerda) e preço mediano (eixo da direita) ao longo do tempo. */
-export function CompetitionChart({ data }: { data: { day: string; listings: number; median: number | null }[] }) {
+export function CompetitionChart({ data }: { data: { day: string; listings: number | null; median: number | null }[] }) {
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer>
